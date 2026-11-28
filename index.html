@@ -2398,7 +2398,7 @@
       .home-discord {
         position: absolute;
         top: calc(10px + env(safe-area-inset-top)); right: 12px;
-        width: 52px;
+        width: 13px;
         pointer-events: none;
       }
       .home-discord img { display: block; width: 100%; height: auto; }
@@ -2426,10 +2426,10 @@
       }
       .home-btn img { display: block; width: 100%; height: auto; pointer-events: none; }
       .home-btn:active { transform: scale(.96); }
-      /* Jarak poster -> Mulai = 15% tinggi stage; Mulai -> Peringkat =
-         10% tinggi stage (stage setinggi 100dvh, jadi dvh = % tinggi stage) */
-      .home-play { margin-top: 15dvh; }
-      .home-rank { margin-top: 10dvh; }
+      /* Jarak poster -> Mulai = 7,5% tinggi stage; Mulai -> Peringkat =
+         5% tinggi stage (stage setinggi 100dvh, jadi dvh = % tinggi stage) */
+      .home-play { margin-top: 7.5dvh; }
+      .home-rank { margin-top: 5dvh; }
       /* Halo cahaya lembut di belakang poster/tombol: gradasi radial
          STATIS yang hanya bernapas lewat opacity (murah di GPU) */
       .home-glow {
@@ -2479,7 +2479,7 @@
       @media (max-height: 500px) {
         .home-poster { width: min(52vw, 470px); margin-top: 0; }
         .home-btn { width: min(20vw, 165px); }
-        .home-discord { width: 38px; }
+        .home-discord { width: 9.5px; }
       }
       /* ---------- Keadaan papan selama homescreen tampil ----------
          Seluruh elemen gameplay disembunyikan (opacity + visibility,
