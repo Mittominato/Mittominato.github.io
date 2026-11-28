@@ -1614,7 +1614,7 @@
          none — tidak pernah menghalangi sentuhan. Untuk
          prefers-reduced-motion goyangan drift dimatikan (media query
          di bawah) dan openFog menyembunyikan lapisan ini seketika
-         saat "Mulai Bermain" ditekan */
+         saat "Mulai" di homescreen ditekan */
       .fog-veil {
         position: absolute; inset: 0; z-index: 16;
         pointer-events: none; overflow: hidden;
@@ -2754,9 +2754,11 @@
         </div>
       </div>
 
-      <!-- HOMESCREEN (menu utama): tampil sesudah kabut terbuka dari kartu
-           "Mulai Bermain" (alur: loading → kartu → kabut → homescreen →
-           game/leaderboard) dan menjadi tujuan "Keluar ke Menu" / "Menu
+      <!-- HOMESCREEN (menu utama): tampil LANGSUNG sesudah kartu
+           "Mulai Bermain" ditekan, DI ATAS kabut yang masih tertutup
+           (z-index 18 di atas kabut 16; alur: loading → kartu →
+           homescreen → kabut → game/leaderboard) dan menjadi tujuan
+           "Keluar ke Menu" / "Menu
            Utama". Isinya HANYA desain kiriman Harith di atas latar game
            yang sama (animasi latar canvas .bg-fx tetap berjalan di
            belakangnya; elemen gameplay disembunyikan kelas .home-on):
@@ -2801,12 +2803,15 @@
            .drifting, TANPA .hidden): papan SUDAH gelap & berkabut di
            belakang kartu tutorial (overlay z-20 menimpa kabut z-16 ini,
            jadi kartu tetap jelas & tombolnya bisa diklik; layar loading
-           z-999 menutupi semuanya sampai selesai). Sesudah tombol
-           "Mulai Bermain" pada kartu tutorial ditekan, openFog LANGSUNG menggeser
-           kedua belah ke samping keluar layar (tanpa jeda tahan) sambil
-           lapisan gelap memudar ke 0 dalam 1 detik; sesudah kabut hilang
-           sepenuhnya ada jeda 1 detik, BARU HOMESCREEN tampil
-           (lihat openFog di skrip game). Murni dekoratif: pointer-events none dari CSS-nya.
+           z-999 menutupi semuanya sampai selesai). Homescreen tampil
+           DI ATAS kabut tertutup ini (z-18), jadi kabut tetap menutupi
+           scene game selama homescreen tampil. Sesudah tombol "Mulai"
+           di homescreen ditekan, openFog LANGSUNG menggeser kedua
+           belah ke samping keluar layar (tanpa jeda tahan) sambil
+           lapisan gelap memudar ke 0 dalam 600ms; begitu kabut hilang
+           sepenuhnya animasi masuk game langsung berjalan TANPA jeda
+           bersih 1 detik (lihat openFog di skrip game). Murni
+           dekoratif: pointer-events none dari CSS-nya.
            Urutan anak: lapisan gelap dulu, lalu belah asap di atasnya -->
       <div class="fog-veil show drifting" id="fogVeil" aria-hidden="true">
         <div class="fog-dark"></div>
@@ -7764,8 +7769,10 @@
            suaranya masih dalam perjalanan */
         whenCountReady(tick);
       }
-      /* Kabut terbuka: transisi antara kartu tutorial keluar dan hitung
-         mundur, supaya masuk ke game tidak terasa tiba-tiba. Lapisan
+      /* Kabut terbuka: transisi antara HOMESCREEN dan animasi masuk
+         game, dipicu tombol "Mulai" di homescreen (bukan lagi tombol
+         kartu tutorial), supaya masuk ke game tidak terasa tiba-tiba.
+         Lapisan
          kabut (gambar asap ungu dua belah di atas lapisan gelap) SUDAH
          dalam keadaan tertutup sejak halaman pertama tampil — ia
          menutupi papan di belakang kartu tutorial — jadi fungsi ini
@@ -7773,8 +7780,8 @@
          waktunya: TANPA jeda tahan — kedua belah LANGSUNG bergeser ke
          samping keluar layar begitu fungsi ini dipanggil (kelas .show
          + .drifting memang sudah terpasang sejak markup; tampilan
-         berkabutnya sudah dilihat pemain selama kartu tutorial tampil,
-         jadi tidak perlu ditahan lagi sesudah klik),
+         berkabutnya sudah dilihat pemain selama kartu tutorial &
+         homescreen tampil, jadi tidak perlu ditahan lagi sesudah klik),
          melewati titik keyframe 1/4, 2/4, 3/4, 4/4 dengan geseran
          HALUS antar titik (easing ease-in-out per segmen, bukan
          lompatan steps) sambil lapisan gelap memudar halus ke 0
@@ -7786,22 +7793,27 @@
          geseran kabut yang sedang ditonton, dan kanvas tetap
          menampilkan frame terakhirnya di balik kabut gelap (tidak
          terlihat sama sekali); flag dilepas begitu kabut benar-benar
-         hilang (awal jeda halaman bersih), kanvas lanjut normal.
+         hilang, kanvas lanjut normal.
          Kelas .drifting juga dicabut di sini: drift lembut BERHENTI
          begitu kabut membuka, supaya hanya animasi fog-open yang
          berjalan di properti transform tiap belah kabut; drift
          kembali hanya lewat resetFog (keadaan tertutup).
-         sesudah kabut hilang SEPENUHNYA ada jeda 1.000ms dengan layar
-         sudah terang & bersih, BARU callback dijalankan — kini
-         callback itu menampilkan HOMESCREEN (hitung mundur TIDAK lagi
-         dimulai di sini; ia baru berjalan sesudah tombol "Mulai" di
-         homescreen ditekan). Total 1,6 detik. Untuk
+         Begitu kabut hilang SEPENUHNYA callback LANGSUNG dijalankan —
+         jeda bersih 1 detik yang dulu ada sesudah kabut TIDAK dipakai
+         lagi, karena animasi masuk game yang mengikuti callback ini
+         sudah mengisi jeda itu. Callback-nya kini menjalankan animasi
+         masuk game (lihat enterGameFromHome; hitung mundur baru
+         berjalan di akhir animasi masuk itu). Total 600ms. Untuk
          prefers-reduced-motion kabut disembunyikan seketika (tanpa
          animasi membuka) dan callback langsung jalan, sejalan
          penanganan gerak lain di game ini */
       function openFog(done) {
         var veil = $("fogVeil");
         if (!veil) { done(); return; }
+        /* Kabut SUDAH terbuka (kelas .hidden terpasang — jalur kembali
+           ke menu dari game tidak menutup kabut lagi): tidak ada yang
+           perlu dibuka, callback langsung jalan seperti sebelumnya */
+        if (veil.classList.contains("hidden")) { done(); return; }
         if (reducedMotion) {
           veil.classList.add("hidden");
           veil.classList.remove("show", "drifting", "open");
@@ -7815,10 +7827,9 @@
           veil.classList.add("hidden");
           veil.classList.remove("show", "drifting", "open");
           window.__fogBusy = false;
-          /* Jeda 1 detik: layar sudah terang & bersih sesudah kabut
-             benar-benar hilang, baru callback dijalankan (kini
-             callback itu menampilkan homescreen) */
-          setTimeout(done, 1000);
+          /* TANPA jeda bersih 1 detik: callback (animasi masuk game)
+             langsung jalan begitu kabut benar-benar hilang */
+          done();
         }, 600);
       }
       /* Kabut ditutup lagi: mengembalikan lapisan ke keadaan tertutup
@@ -7837,8 +7848,11 @@
         veil.classList.add("show", "drifting");
       }
       /* ---------- Homescreen (menu utama) ----------
-         Homescreen adalah MENU UTAMA game sekarang: tampil sesudah
-         kabut terbuka dari kartu "Mulai Bermain", dan menjadi tujuan
+         Homescreen adalah MENU UTAMA game sekarang: tampil LANGSUNG
+         sesudah kartu "Mulai Bermain" ditekan — di atas kabut yang
+         MASIH TERTUTUP (z-index homescreen 18 di atas kabut 16, jadi
+         tetap terlihat jelas; kabut baru membuka nanti dari tombol
+         "Mulai" homescreen) — dan menjadi tujuan
          "Keluar ke Menu" / "Menu Utama" dari overlay jeda & overlay
          segera-hadir (resetFog TIDAK lagi dipakai jalur-jalur itu —
          kabut tidak ditutup lagi saat kembali ke menu). Selama
@@ -7857,57 +7871,69 @@
         hs.classList.add("shown");
       }
       /* Animasi masuk game dari tombol "Mulai" homescreen:
-         (1) homescreen memudar hilang lembut ±400ms (kelas .leaving)
-         sambil papan masuk fase persiapan (.pre-enter: penyihir
-         terparkir di luar sisi kiri, boss di luar sisi kanan, HUD/
-         slot/prompt/bayangan/lapisan depan transparan, kelima tombol
-         mantra mengecil hilang); (2) homescreen disembunyikan, kelas
-         .home-on dilepas, lalu .pre-enter dilepas sesudah reflow —
-         penyihir meluncur masuk dari KIRI & boss dari KANAN bersamaan
-         ±500ms (transisi .entering), HUD & sisanya ikut memudar masuk;
-         (3) kelima tombol mantra bermunculan satu per satu (animasi
-         pop .pop-in, jeda ±120ms antar tombol, mulai sesudah karakter
-         tiba); (4) sesudah SEMUA tombol muncul, kelas-kelas animasi
-         dibersihkan dan hitung mundur berjalan seperti biasa
-         (runCountdown — 600ms/angka, pengaman whenCountReady +
-         AudioBuffer tetap di dalamnya), lalu startGame. Kabut TIDAK
-         tampil lagi di tahap ini (sudah terbuka sebelum homescreen).
-         Untuk prefers-reduced-motion seluruh animasi masuk dilewati:
+         (0) KABUT TERBUKA dulu (openFog, 600ms: kedua canvas beku &
+         drift berhenti, persis seperti sebelumnya — hanya pemicunya
+         yang pindah ke tombol ini dari tombol kartu tutorial) selagi
+         homescreen masih tampil di atasnya; begitu kabut hilang
+         sepenuhnya, TANPA jeda bersih 1 detik, animasi masuk langsung
+         berjalan: (1) homescreen memudar hilang lembut ±400ms (kelas
+         .leaving) sambil papan masuk fase persiapan (.pre-enter:
+         penyihir terparkir di luar sisi kiri, boss di luar sisi kanan,
+         HUD/slot/prompt/bayangan/lapisan depan transparan, kelima
+         tombol mantra mengecil hilang); (2) homescreen disembunyikan,
+         kelas .home-on dilepas, lalu .pre-enter dilepas sesudah
+         reflow — penyihir meluncur masuk dari KIRI & boss dari KANAN
+         bersamaan ±500ms (transisi .entering), HUD & sisanya ikut
+         memudar masuk; (3) kelima tombol mantra bermunculan satu per
+         satu (animasi pop .pop-in, jeda ±120ms antar tombol, mulai
+         sesudah karakter tiba); (4) sesudah SEMUA tombol muncul,
+         kelas-kelas animasi dibersihkan dan hitung mundur berjalan
+         seperti biasa (runCountdown — 600ms/angka, pengaman
+         whenCountReady + AudioBuffer tetap di dalamnya), lalu
+         startGame. Untuk prefers-reduced-motion kabut disembunyikan
+         seketika oleh openFog dan seluruh animasi masuk dilewati:
          homescreen langsung disembunyikan & hitung mundur mulai */
       var homeEntering = false;
       function enterGameFromHome() {
         if (homeEntering) return;
         homeEntering = true;
         var stg = $("stage"), hs = $("homeScreen");
-        if (reducedMotion) {
-          hs.classList.add("hidden");
-          hs.classList.remove("shown", "leaving");
-          stg.classList.remove("home-on");
-          homeEntering = false;
-          runCountdown(function () { startGame(false); });
-          return;
-        }
-        stg.classList.add("pre-enter", "entering");
-        hs.classList.remove("shown");
-        hs.classList.add("leaving");
-        setTimeout(function () {
-          hs.classList.add("hidden");
-          hs.classList.remove("leaving");
-          stg.classList.remove("home-on");
-          /* Paksa reflow dalam keadaan .pre-enter, baru lepas —
-             transisi .entering yang menggerakkan karakter & HUD */
-          void stg.offsetWidth;
-          stg.classList.remove("pre-enter");
-          pads.forEach(function (pad, i) {
-            setTimeout(function () { pad.classList.add("pop-in"); }, 500 + i * 120);
-          });
-          setTimeout(function () {
-            stg.classList.remove("entering");
-            pads.forEach(function (pad) { pad.classList.remove("pop-in"); });
+        /* Kabut membuka DULU dari tombol ini (openFog: 600ms, kedua
+           canvas beku & drift berhenti) selagi homescreen masih
+           tampil di atas kabut; callback-nya menjalankan animasi
+           masuk persis seperti sebelumnya, langsung sesudah kabut
+           hilang — tanpa jeda bersih 1 detik */
+        openFog(function () {
+          if (reducedMotion) {
+            hs.classList.add("hidden");
+            hs.classList.remove("shown", "leaving");
+            stg.classList.remove("home-on");
             homeEntering = false;
             runCountdown(function () { startGame(false); });
-          }, 500 + 4 * 120 + 420);
-        }, 400);
+            return;
+          }
+          stg.classList.add("pre-enter", "entering");
+          hs.classList.remove("shown");
+          hs.classList.add("leaving");
+          setTimeout(function () {
+            hs.classList.add("hidden");
+            hs.classList.remove("leaving");
+            stg.classList.remove("home-on");
+            /* Paksa reflow dalam keadaan .pre-enter, baru lepas —
+               transisi .entering yang menggerakkan karakter & HUD */
+            void stg.offsetWidth;
+            stg.classList.remove("pre-enter");
+            pads.forEach(function (pad, i) {
+              setTimeout(function () { pad.classList.add("pop-in"); }, 500 + i * 120);
+            });
+            setTimeout(function () {
+              stg.classList.remove("entering");
+              pads.forEach(function (pad) { pad.classList.remove("pop-in"); });
+              homeEntering = false;
+              runCountdown(function () { startGame(false); });
+            }, 500 + 4 * 120 + 420);
+          }, 400);
+        });
       }
       /* Tombol "Mulai Bermain" pada kartu tutorial: saat ditekan, tombolnya
          terasa seperti tombol sungguhan — area tombol menyala & mengecil
@@ -7916,15 +7942,15 @@
          overlay tersembunyi, rangkaian berjalan dari tombol ini: papan
          masuk keadaan homescreen (kelas .home-on — seluruh elemen
          gameplay disembunyikan; pergantian ini terjadi di balik kabut
-         yang masih tertutup, jadi tidak terlihat pemain), lalu KABUT
-         membuka ke samping (openFog, total 1,6 detik: membuka 600ms,
-         kedua canvas beku & drift berhenti, lalu jeda bersih 1 detik
-         dengan layar hanya berisi latar + animasi latarnya), BARU
-         HOMESCREEN tampil (showHomescreen). Hitung mundur TIDAK lagi
-         dimulai dari tombol kartu ini — ia berjalan nanti, sesudah
-         tombol "Mulai" di homescreen ditekan (lihat enterGameFromHome;
-         runCountdown di sana tetap menjaga sinkron suara lewat
-         whenCountReady seperti sebelumnya).
+         yang masih tertutup, jadi tidak terlihat pemain), lalu
+         HOMESCREEN LANGSUNG tampil (showHomescreen) — TANPA kabut
+         membuka dan TANPA hitung mundur. Homescreen tampil DI ATAS
+         kabut yang masih tertutup (z-index 18 di atas kabut 16)
+         sehingga tetap terlihat jelas. Kabut baru membuka nanti,
+         sesudah tombol "Mulai" di homescreen ditekan (lihat
+         enterGameFromHome; hitung mundur berjalan di akhir animasi
+         masuk di sana, dan runCountdown tetap menjaga sinkron suara
+         lewat whenCountReady seperti sebelumnya).
          Kelas-kelas animasi kartu dibersihkan lagi sesudah overlay
          tersembunyi supaya kartu tampil segar bila ditampilkan lagi */
       $("startBtn").addEventListener("click", function () {
@@ -7992,17 +8018,19 @@
           ov.classList.remove("fading");
           /* Kartu keluar → papan masuk keadaan homescreen (elemen
              gameplay disembunyikan di balik kabut yang masih
-             tertutup), kabut membuka (openFog), lalu HOMESCREEN
-             tampil. Game sendiri baru dimulai dari tombol "Mulai"
-             homescreen (enterGameFromHome) */
+             tertutup), lalu HOMESCREEN langsung tampil di atas kabut
+             itu — kabut TIDAK dibuka di sini. Game sendiri baru
+             dimulai dari tombol "Mulai" homescreen
+             (enterGameFromHome), yang membuka kabut lebih dulu */
           $("stage").classList.add("home-on");
-          openFog(function () { showHomescreen(); });
+          showHomescreen();
         }, reducedMotion ? 60 : 400);
       });
       /* Tombol "Mulai" homescreen: bunyi klik UI seperti tombol lain,
-         lalu animasi masuk game (enterGameFromHome: homescreen memudar,
-         karakter meluncur masuk dari sisi masing-masing, tombol mantra
-         bermunculan satu per satu, lalu hitung mundur & startGame) */
+         lalu masuk game (enterGameFromHome: kabut membuka 600ms lebih
+         dulu, lalu homescreen memudar, karakter meluncur masuk dari
+         sisi masing-masing, tombol mantra bermunculan satu per satu,
+         lalu hitung mundur & startGame) */
       $("homePlayBtn").addEventListener("click", function () {
         sfxClick();
         enterGameFromHome();
