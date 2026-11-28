@@ -2852,10 +2852,17 @@
          sama seperti dulu dijalankan sebagai pengaman terakhir.
          Khusus hitung mundur, runCountdown juga MENUNGGU keempat
          elemen suaranya benar-benar siap diputar sebelum angka
-         pertama tampil (whenCountReady, batas aman 4 detik), jadi
+         pertama tampil (whenCountReady, batas aman 1,5 detik), jadi
          suara "tiga/dua/satu" tetap berbunyi TEPAT bersama animasi
          angkanya — satu paket per angka (lihat whenCountReady di
-         skrip game).
+         skrip game). Penantian itu dimulai sejak klik Play, sejajar
+         animasi kabut, dan elemennya dipancing buffer sungguhan
+         (primeCount: putar bisu sesaat di dalam gestur klik "Mulai
+         Bermain" & Play) — fetch gerbang hanya menghangatkan cache,
+         sedangkan load() saja tidak mem-buffer audio di webview HP,
+         jadi tanpa pancingan itu whenCountReady menunggu sampai
+         batas amannya dan hitung mundur terasa menggantung seperti
+         belum terunduh (keluhan pemilik yang diperbaiki di sini).
          Setiap data BAGIAN 1 yang selesai menaikkan penghitung: teks
          status "mengunduh N/68 data" berubah dan isian bar mengikuti
          N/68 PERSIS (bukan animasi waktu seperti dulu); unduhan
@@ -4341,6 +4348,57 @@
         try { satuElement().load(); } catch (e) {}
         try { mulaiElement().load(); } catch (e) {}
       }
+      /* PANCING BUFFER SUNGGUHAN (perbaikan jeda hitung mundur yang
+         dilaporkan pemilik: menekan Play terasa menggantung seperti
+         suara belum terunduh, padahal gerbang loading sudah tuntas).
+         Akar masalahnya: gerbang loading mengunduh file lewat fetch —
+         itu menghangatkan CACHE HTTP, bukan buffer ELEMEN <audio>;
+         dan pemanasan elemen selama ini cuma memanggil load(), yang
+         di webview HP (Chrome Android / Discord) TIDAK benar-benar
+         mem-buffer data audio: preload="auto" di HP hanya petunjuk,
+         pemuatan elemen yang belum pernah diputar berhenti di
+         metadata (readyState 0–1) sampai ada play() sungguhan. Akibatnya
+         whenCountReady menunggu sampai batas amannya di depan hitung
+         mundur — jeda mati itulah yang terasa "belum terunduh".
+         Fungsi ini memaksa buffer sungguhan: di dalam GESTUR klik,
+         tiap elemen hitung mundur yang belum siap DIPUTAR dalam
+         keadaan bisu (muted) lalu segera dijeda & dikembalikan ke
+         detik 0 begitu pemutaran mulai — play() membuat browser
+         mengambil & men-decode datanya dari cache yang sudah hangat,
+         jadi readyState naik ke >= 3 dan whenCountReady lolos
+         seketika. Dipanggil dari DUA gestur: klik "Mulai Bermain"
+         (jauh sebelum Play, jadi buffer punya waktu paling panjang)
+         dan klik Play di home screen (kesempatan terakhir, sejajar
+         animasi kabut). Elemen yang sudah siap / sedang dipancing
+         dilewati; play() yang ditolak (kebijakan autoplay di luar
+         gestur) jatuh kembali ke load() biasa tanpa error */
+      function primeCount() {
+        [tigaElement(), duaElement(), satuElement(), mulaiElement()].forEach(function (el) {
+          if (!el || el.readyState >= 3 || el.__priming) return;
+          el.__priming = true;
+          var wasMuted = el.muted;
+          el.muted = true;
+          function settle(buffered) {
+            if (buffered) {
+              try { el.pause(); } catch (e) {}
+              try { el.currentTime = 0; } catch (e) {}
+            } else {
+              try { el.load(); } catch (e) {}
+            }
+            el.muted = wasMuted;
+            el.__priming = false;
+          }
+          try {
+            var p = el.play();
+            if (p && p.then) {
+              p.then(function () { setTimeout(function () { settle(true); }, 30); },
+                     function () { settle(false); });
+            } else {
+              setTimeout(function () { settle(true); }, 30);
+            }
+          } catch (e) { settle(false); }
+        });
+      }
       /* Putar satu suara hitung mundur dari awal (currentTime = 0)
          supaya hitung mundur berikutnya berbunyi penuh. Saat mute
          tidak berbunyi sama sekali. Fire-and-forget: pemanggil tidak
@@ -4368,15 +4426,22 @@
          SATU paket yang mulai di saat yang persis sama — suara
          "tiga" bersama animasi angka 3, "dua" bersama angka 2,
          "satu" bersama angka 1, dan "mulai" bersama game dimulai.
-         Berkat gerbang loading + pemanasan elemen (warmUpAudio),
+         Berkat gerbang loading + pemanasan elemen (warmUpAudio) +
+         pancingan buffer sungguhan di gestur klik (primeCount —
+         load() saja tidak mem-buffer apa pun di webview HP),
          keempatnya normalnya sudah siap jauh sebelum hitung mundur
-         dimulai dan penantian ini selesai seketika; pemeriksaan
-         berkala 60ms di sini adalah jaring pengamannya (termasuk
-         bila elemen sempat berganti format ogg→mp3). Batas aman
-         4 detik: bila ada file yang entah bagaimana tetap tidak
-         siap, hitung mundur TETAP jalan (suara yang belum siap
-         menyusul sebisanya) — game tidak pernah menggantung
-         menunggu suara */
+         dimulai dan penantian ini selesai seketika; penantian ini
+         pun kini dimulai SEJAK klik Play, sejajar animasi kabut
+         (lihat penangan tombol Play), jadi sisa buffer tertutup
+         durasi kabut. Pemeriksaan berkala 60ms di sini adalah
+         jaring pengamannya (termasuk bila elemen sempat berganti
+         format ogg→mp3). Batas aman 1,5 detik (diturunkan dari 4
+         detik: file-nya hanya 14–45 KB dari cache hangat, jadi
+         elemen yang sehat selalu siap jauh di bawah itu; batas
+         lama justru menjelma jeda mati yang dikeluhkan pemilik):
+         bila ada file yang entah bagaimana tetap tidak siap,
+         hitung mundur TETAP jalan (suara yang belum siap menyusul
+         sebisanya) — game tidak pernah menggantung menunggu suara */
       function whenCountReady(cb) {
         var els = [tigaElement(), duaElement(), satuElement(), mulaiElement()];
         var fired = false;
@@ -4395,7 +4460,7 @@
         var iv = setInterval(function () {
           if (allReady()) { clearInterval(iv); fire(); }
         }, 60);
-        setTimeout(function () { clearInterval(iv); fire(); }, 4000);
+        setTimeout(function () { clearInterval(iv); fire(); }, 1500);
       }
       /* ---------- Penyihir bicara sendiri: TIGA kalimat acak ----------
          Kebiasaan baru atas permintaan pemilik: selama permainan
@@ -5028,7 +5093,8 @@
          dulu) siap paling dulu juga. Suara yang belum
          terunduh saat momennya tiba tetap dimuat elemennya saat itu
          juga oleh jalur pemakaian biasa, dan hitung mundur tetap
-         dijaga whenCountReady (menunggu siap, batas aman 4 detik) */
+         dijaga whenCountReady (menunggu siap, batas aman 1,5 detik)
+         + pancingan buffer primeCount di gestur klik */
       window.__onSoundReady = function (name) {
         try {
           if (name.indexOf("count-") === 0) preloadCount();
@@ -7766,6 +7832,13 @@
            "count-mulai-v1") supaya siap berbunyi tanpa jeda saat
            hitung mundur jalan (lihat preloadCount) */
         preloadCount();
+        /* Gestur yang sama juga MEMANCING buffer sungguhan keempat
+           elemen hitung mundur (primeCount: putar bisu sesaat lalu
+           jeda) — di webview HP load() saja tidak mem-buffer data
+           audio, dan tanpa pancingan ini hitung mundur bisa
+           menggantung menunggu kesiapan suara sesudah tombol Play
+           ditekan, seperti yang dikeluhkan pemilik */
+        primeCount();
         /* Gestur yang sama juga me-PRELOAD file suara bicara penyihir
            ("sihir-hidup-v1") supaya siap berbunyi tanpa jeda saat
            jadwal acaknya tiba (lihat preloadHidup) */
@@ -7881,12 +7954,32 @@
         var hs = $("homeScreen");
         if (!hs || hs.classList.contains("hidden")) return;
         sfxClick();
+        /* Gestur Play juga memancing buffer sungguhan keempat suara
+           hitung mundur (primeCount) — kesempatan terakhir memaksa
+           elemen benar-benar ter-buffer sebelum hitung mundur,
+           karena load() saja tidak cukup di webview HP */
+        primeCount();
         hideHomeScreen();
-        openFog(function () {
+        /* Penantian kesiapan suara (whenCountReady) dimulai SEKARANG,
+           SEJAJAR dengan animasi kabut — dulu penantian ini baru
+           dimulai di dalam runCountdown SETELAH kabut selesai, jadi
+           sisa waktu buffer menumpuk jadi jeda mati di depan hitung
+           mundur (keluhan pemilik: terasa belum terunduh padahal
+           loading sudah tuntas). Sekarang hitung mundur mulai begitu
+           KEDUA pihak selesai — kabut tuntas DAN suara siap — dan
+           sisa buffer apa pun tertutup durasi kabut 1,6 detik;
+           runCountdown di dalamnya tetap memeriksa ulang lewat
+           whenCountReady, yang saat itu lolos seketika */
+        var fogDone = false, countReady = false, cdStarted = false;
+        function maybeCountdown() {
+          if (cdStarted || !fogDone || !countReady) return;
+          cdStarted = true;
           runCountdown(function () {
             startGame(false);
           });
-        });
+        }
+        whenCountReady(function () { countReady = true; maybeCountdown(); });
+        openFog(function () { fogDone = true; maybeCountdown(); });
       });
       var homeLbBtnEl = $("homeLbBtn");
       if (homeLbBtnEl) homeLbBtnEl.addEventListener("click", function () {
