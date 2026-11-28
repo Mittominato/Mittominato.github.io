@@ -1420,9 +1420,12 @@
         padding: 18px;
       }
       .overlay.hidden { display: none; }
-      /* Overlay pembuka memudar keluar saat kartu tutorial ditekan (kelas
-         .fading ditambah JS sesaat sebelum startGame menyembunyikannya) */
-      .overlay { transition: opacity .38s ease; }
+      /* Overlay pembuka memudar keluar saat kartu tutorial ditekan: kelas
+         .fading ditambah JS di AWAL ketukan dan overlay BARU disembunyikan
+         sesudah fade opacity .4s ini benar-benar tuntas (dipicu
+         transitionend, lihat penangan klik startBtn) — tidak pernah
+         hilang instan/display:none langsung */
+      .overlay { transition: opacity .4s ease; }
       .overlay.fading { opacity: 0; }
       /* ---------- Kartu tutorial baru: gambar PNG removebg (sudut transparan)
          ditampilkan UTUH tanpa latar kotak apa pun di belakangnya — bayangan
@@ -1437,7 +1440,7 @@
         width: min(430px, 95vw, calc((100dvh - 44px) * 2 / 3));
         flex: none;
         transform: translateY(-26px);
-        transition: opacity .38s ease, transform .38s ease;
+        transition: opacity .4s ease, transform .4s ease;
       }
       .tutorial-card img {
         width: 100%; height: auto; display: block;
@@ -2383,7 +2386,12 @@
          permintaan Harith (2026-11-29): tidak ditampilkan lagi &
          keluar dari gerbang loading; gugus karakter + kedua tombol
          sebagai gantinya digeser sepaket 370px ke atas (jarak antar
-         elemen tetap sama) menempati ruang yang dulu diisi judul.
+         elemen tetap sama) menempati ruang yang dulu diisi judul,
+         lalu digeser lagi sepaket 237px ke BAWAH (permintaan Harith
+         2026-11-29) sampai gugusnya TERPUSAT VERTIKAL di stage
+         941x1672: karakter top 267px, tombol "Mulai" top 997px,
+         tombol "Peringkat" top 1229px (bawah paket ±1404px) — sisa
+         ruang di atas paket 267px & di bawahnya ±268px, nyaris sama.
          Isinya: karakter
          ai-char.webp dengan animasi bobbing + 10 lapisan beranimasi
          (rambut, topi, ornamen, tangan, jubah kiri/kanan, orb, sihir,
@@ -2452,7 +2460,7 @@
          kucing & ekornya terasa bergerak hidup di atas dasar yang
          diam. Seluruh gugus dibobbing lembut oleh .ai-bob */
       .ai-char {
-        position: absolute; left: 170px; top: 30px;
+        position: absolute; left: 170px; top: 267px;
         width: 1169px; height: 1345px;
         transform: scale(.5133); transform-origin: 0 0;
       }
@@ -2476,7 +2484,8 @@
       /* Gambar judul "Ingat Mantra" (ai-title.webp) SUDAH DIHAPUS dari
          homescreen atas permintaan Harith (2026-11-29): tidak ada lagi
          elemen judul — ruang atas stage kini diisi gugus karakter yang
-         digeser sepaket ke atas (lihat .ai-char top:30px) */
+         digeser sepaket ke atas, lalu gugusnya diturunkan lagi
+         sampai terpusat vertikal di stage (lihat .ai-char top:267px) */
       /* Tombol gambar homescreen: tombol ASLI yang bisa diketuk,
          terpusat horizontal (left 50% + translateX -50%), posisi &
          lebar inline mengikuti desain sumber. Gambar di dalamnya
@@ -2791,9 +2800,11 @@
            disembunyikan kelas .home-on). Susunan mengikuti desain
            sumber TANPA gambar judul (ai-title.webp dihapus atas
            permintaan Harith 2026-11-29): karakter penyihir + kucing
-           ai-char.webp kini di ATAS (top 30px — gugus karakter +
-           kedua tombol digeser sepaket 370px ke atas, jarak antar
-           elemen tetap sama; lapisan-lapisan beranimasinya dibuat
+           ai-char.webp kini TERPUSAT VERTIKAL sepaket di stage
+           (top 267px — gugus karakter + kedua tombol digeser sepaket
+           370px ke atas menggantikan judul, lalu diturunkan lagi
+           237px sampai terpusat vertikal, jarak antar elemen tetap
+           sama; lapisan-lapisan beranimasinya dibuat
            skrip homescreen AI), lalu tombol
            "Mulai" (id play, ai-play.webp) dan "Peringkat" (id rank,
            ai-rank.webp) di bawahnya. "Mulai" menjalankan homescreen
@@ -2819,8 +2830,8 @@
             <div id="aiLayers"></div>
             <div class="ai-glow"></div>
           </div></div>
-          <button type="button" class="ai-btn ai-b1" id="play" style="top:760px;width:480px" aria-label="Mulai"><img class="ai-in" src="ai-play.webp" alt="" /></button>
-          <button type="button" class="ai-btn ai-b2" id="rank" style="top:992px;width:400px" aria-label="Peringkat"><img class="ai-in" src="ai-rank.webp" alt="" /></button>
+          <button type="button" class="ai-btn ai-b1" id="play" style="top:997px;width:480px" aria-label="Mulai"><img class="ai-in" src="ai-play.webp" alt="" /></button>
+          <button type="button" class="ai-btn ai-b2" id="rank" style="top:1229px;width:400px" aria-label="Peringkat"><img class="ai-in" src="ai-rank.webp" alt="" /></button>
           <canvas class="ai-fx" id="aiFx" width="941" height="1672"></canvas>
         </div>
       </div>
@@ -8145,6 +8156,17 @@
       $("startBtn").addEventListener("click", function () {
         var card = $("tutorialCard"), ov = $("startOverlay"), btn = $("startBtn");
         if (card.classList.contains("leaving")) return;
+        /* EFEK FADE kartu DIMULAI DULUAN, sebelum pekerjaan latar di
+           bawah: kelas fade dipasang & gaya awalnya dikomit paksa
+           (reflow) supaya transisi opacity .4s benar-benar berjalan
+           frame demi frame dari tampil penuh sampai transparan —
+           tidak dilompati jadi hilang seketika. Pekerjaan latar
+           sesudah titik ini (bunyi klik, kunci video ultimate, musik,
+           preload suara) tetap berjalan persis seperti sebelumnya */
+        btn.classList.add("pressed");
+        card.classList.add("leaving");
+        ov.classList.add("fading");
+        void ov.offsetWidth;
         sfxClick();
         enterFullscreen();
         /* Gestur sungguhan: buka kunci video ultimate sekarang juga,
@@ -8197,10 +8219,18 @@
            tiba (lihat preloadKetawa3/preloadKetawa4) */
         preloadKetawa3();
         preloadKetawa4();
-        btn.classList.add("pressed");
-        card.classList.add("leaving");
-        ov.classList.add("fading");
-        setTimeout(function () {
+        /* Overlay BARU disembunyikan (display:none) & homescreen
+           tampil SETELAH fade kartu benar-benar tuntas: dipicu
+           transitionend opacity pada overlay, dengan timeout
+           cadangan 520ms (sedikit di atas durasi transisi .4s)
+           untuk webview yang tidak mengirim transitionend. Tidak
+           ada lagi penyembunyian instan — kartu selalu memudar
+           penuh sampai hilang dulu, baru homescreen tampil */
+        var tutDone = false;
+        function finishTutorialFade() {
+          if (tutDone) return;
+          tutDone = true;
+          ov.removeEventListener("transitionend", onTutFadeEnd);
           ov.classList.add("hidden");
           btn.classList.remove("pressed");
           card.classList.remove("leaving");
@@ -8214,7 +8244,16 @@
              dulu sampai tuntas, baru membuka kabut */
           $("stage").classList.add("home-on");
           showHomescreen();
-        }, reducedMotion ? 60 : 400);
+        }
+        function onTutFadeEnd(e) {
+          if (e.target === ov && e.propertyName === "opacity") finishTutorialFade();
+        }
+        if (reducedMotion) {
+          setTimeout(finishTutorialFade, 60);
+        } else {
+          ov.addEventListener("transitionend", onTutFadeEnd);
+          setTimeout(finishTutorialFade, 520);
+        }
       });
       /* Tombol "Mulai" homescreen: bunyi klik UI seperti tombol lain,
          lalu masuk game (enterGameFromHome: homescreen memudar hilang
