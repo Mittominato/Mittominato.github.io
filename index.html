@@ -1424,6 +1424,63 @@
          .fading ditambah JS sesaat sebelum startGame menyembunyikannya) */
       .overlay { transition: opacity .38s ease; }
       .overlay.fading { opacity: 0; }
+      /* ---------- Home screen (desain kiriman Harith) ----------
+         Lapisan penuh di atas papan (z-index 25: di atas overlay
+         pembuka 20, di bawah pop-up leaderboard 40 & video ultimate
+         30) berisi SATU stage 9:16 yang selalu pas di layar; di
+         dalamnya video latar looping (home-bg.mp4, file eksternal di
+         samping index.html) + DUA tombol <button> transparan yang
+         menempel tepat di atas gambar tombol Play & Leaderboard pada
+         video (teksnya menyatu di dalam video — TIDAK ada teks HTML
+         di atasnya; ikon gir kanan atas pada video hanya hiasan,
+         bukan tombol). Posisi slot dalam PERSEN terhadap stage 9:16
+         (diukur dari gambar asli 940x1672) — JANGAN diubah kecuali
+         video latarnya diganti. Nama kelas disendirikan (.home-slot)
+         karena .slot sudah dipakai slot mantra di game ini */
+      .stage > .home-screen {
+        position: absolute; inset: 0; z-index: 25;
+        background: #1b0f45;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .home-screen.hidden { display: none; }
+      .home-stage {
+        --play-x: 24.7%;  --play-y: 70.0%;  --play-w: 51.6%;  --play-h: 9.9%;
+        --lb-x: 29.3%;    --lb-y: 83.7%;    --lb-w: 43.1%;    --lb-h: 6.3%;
+        position: relative; flex: none;
+        width: min(100%, calc(100dvh * 9 / 16));
+        aspect-ratio: 9 / 16;
+        background: #1b0f45;
+        overflow: hidden;
+      }
+      #home-bg {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        object-fit: cover; pointer-events: none;
+      }
+      /* Slot tombol home: transparan, efek sentuh/hover/active sama
+         seperti style.css desain (kilau radial, scale 1.02 hover /
+         0.96 active, cincin focus-visible) */
+      .home-slot {
+        position: absolute;
+        appearance: none; border: 0; margin: 0; padding: 0;
+        background: transparent; cursor: pointer;
+        border-radius: 999px; outline: none;
+        -webkit-tap-highlight-color: transparent;
+        transition: transform .12s ease, filter .12s ease, box-shadow .2s ease;
+      }
+      #homePlayBtn { left: var(--play-x); top: var(--play-y); width: var(--play-w); height: var(--play-h); }
+      #homeLbBtn { left: var(--lb-x); top: var(--lb-y); width: var(--lb-w); height: var(--lb-h); }
+      .home-slot::after {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0;
+        background: radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.38), rgba(255,255,255,0) 70%);
+        transition: opacity .15s ease;
+      }
+      @media (hover:hover) { .home-slot:hover::after { opacity: 1; } .home-slot:hover { transform: scale(1.02); } }
+      .home-slot:active { transform: scale(.96); }
+      .home-slot:active::after { opacity: 1; }
+      .home-slot:focus-visible { box-shadow: 0 0 0 3px rgba(255,220,120,.95), 0 0 24px rgba(255,200,80,.7); }
+      /* Mode debug: buka halaman dengan ?debug=1 untuk melihat kotak
+         slot garis kuning putus-putus (kelas .debug dipasang JS) */
+      body.debug .home-slot { outline: 2px dashed #ffe066; background: rgba(255,224,102,.18); }
       /* ---------- Kartu tutorial baru: gambar PNG removebg (sudut transparan)
          ditampilkan UTUH tanpa latar kotak apa pun di belakangnya — bayangan
          lembutnya mengikuti siluet gambar lewat drop-shadow, bukan kotak.
@@ -2571,6 +2628,27 @@
         </div>
       </div>
 
+      <!-- Home screen (desain kiriman Harith): stage 9:16 berisi video
+           latar looping home-bg.mp4 + poster home-poster.jpg (KEDUANYA
+           file eksternal di samping index.html, path relatif persis
+           seperti video ultimate) dan 2 tombol transparan di atas
+           gambar tombol Play & Leaderboard pada video (posisinya di
+           CSS .home-stage — JANGAN diubah). Awalnya TERSEMBUNYI:
+           tampil sesudah tombol "Mulai Bermain" pada kartu tutorial
+           ditekan (alur baru: loading → kartu → home screen →
+           gameplay). Tombol Play menjalankan rangkaian mulai game
+           yang sudah ada (kabut → jeda → hitung mundur → game);
+           tombol Leaderboard membuka pop-up leaderboard yang sama
+           dengan tombol di HUD. Lihat blok "Home screen" di skrip
+           game. Video dijeda saat game jalan & saat tab disembunyikan -->
+      <div class="home-screen hidden" id="homeScreen">
+        <div class="home-stage" id="homeStage">
+          <video id="home-bg" src="home-bg.mp4" poster="home-poster.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video>
+          <button id="homePlayBtn" class="home-slot" type="button" aria-label="Play"></button>
+          <button id="homeLbBtn" class="home-slot" type="button" aria-label="Leaderboard"></button>
+        </div>
+      </div>
+
       <!-- Pop-up hitung mundur 3-2-1: lapisan bening (papan game terlihat di
            belakangnya), muncul setelah kartu tutorial hilang dan SEBELUM
            startGame dipanggil; angka diganti JS satu per satu tiap 1 detik -->
@@ -2584,8 +2662,8 @@
            .drifting, TANPA .hidden): papan SUDAH gelap & berkabut di
            belakang kartu tutorial (overlay z-20 menimpa kabut z-16 ini,
            jadi kartu tetap jelas & tombolnya bisa diklik; layar loading
-           z-999 menutupi semuanya sampai selesai). Sesudah "Mulai
-           Bermain" diklik & kartu keluar, openFog LANGSUNG menggeser
+           z-999 menutupi semuanya sampai selesai). Sesudah tombol
+           Play di home screen ditekan, openFog LANGSUNG menggeser
            kedua belah ke samping keluar layar (tanpa jeda tahan) sambil
            lapisan gelap memudar ke 0 dalam 1 detik; sesudah kabut hilang
            sepenuhnya ada jeda 1 detik, BARU hitung mundur 3-2-1 dimulai
@@ -2736,10 +2814,14 @@
          dimuat — window.__startPreload di bawah langsung dipanggil,
          tanpa menunggu klik apa pun. Layar loading
          sekarang adalah GERBANG: game TIDAK lanjut (kartu tutorial tidak
-         tampil, hitung mundur tidak mulai) sebelum SELURUH 67 data game
+         tampil, hitung mundur tidak mulai) sebelum SELURUH 71 data game
          selesai diunduh ke cache browser:
-           - 41 gambar .webp eksternal (diunduh lewat Image),
-           - ketiga video ultimate — ult-05s.mp4, ult-05s-b.mp4 & ult-05s-c.mp4 (lewat fetch),
+           - 42 gambar eksternal: 41 .webp + poster home screen
+             home-poster.jpg (diunduh lewat Image),
+           - keempat video (lewat fetch): ketiga video ultimate —
+             ult-05s.mp4, ult-05s-b.mp4 & ult-05s-c.mp4 — dan video
+             latar home screen home-bg.mp4, jadi home screen tampil
+             tanpa buffering,
            - gambar layar loading sendiri — TIDAK diunduh terpisah karena
              sudah ditanam inline (data URI) di HTML, jadi datanya sudah
              tiba bersama halaman dan langsung dihitung selesai,
@@ -2763,14 +2845,14 @@
          bersama animasi angkanya — satu paket per angka (lihat
          whenCountReady di skrip game).
          Setiap data yang selesai menaikkan penghitung: teks status
-         "mengunduh N/67 data" berubah dan isian bar mengikuti N/67
+         "mengunduh N/71 data" berubah dan isian bar mengikuti N/71
          PERSIS (bukan animasi waktu seperti dulu). File yang gagal
          diulang sampai 3 percobaan; bila tetap gagal, file itu dihitung
          selesai supaya game tidak menggantung selamanya. Ada durasi
          tampil minimum singkat (1,2 detik; 350ms untuk
          prefers-reduced-motion) supaya layar tidak berkedip lewat bila
          koneksi cepat / cache sudah hangat — tetapi gerbang utamanya
-         adalah tuntasnya ke-67 data, bukan waktu. Selesai: bar 100%,
+         adalah tuntasnya ke-71 data, bukan waktu. Selesai: bar 100%,
          lapisan memudar (opacity) lalu disembunyikan, kartu tutorial
          muncul seperti biasa.
          Saat unduhan mencapai ±99% ("hampir selesai"), skrip game diberi
@@ -2789,8 +2871,9 @@
         var MIN_TIME = reduced ? 350 : 1200;
         var startTime = Date.now();
 
-        /* 41 gambar .webp eksternal yang dipakai game (gambar loading
-           TIDAK termasuk — sudah inline di HTML) */
+        /* 42 gambar eksternal yang dipakai game: 41 .webp + poster
+           home screen home-poster.jpg (gambar loading TIDAK termasuk
+           — sudah inline di HTML) */
         var IMAGES = [
           "avatar-1.webp", "avatar-2.webp", "avatar-3.webp", "avatar-4.webp",
           "avatar-5.webp", "avatar-6.webp", "avatar-7.webp", "avatar-8.webp",
@@ -2806,10 +2889,12 @@
           "sigil-comet.webp", "sigil-crystal.webp", "sigil-moon.webp", "sigil-star.webp", "sigil-sun.webp",
           "tutorial-card.webp",
           "ultimate-bg-v3.webp",
-          "wizard.webp"
+          "wizard.webp",
+          "home-poster.jpg"
         ];
-        /* Video ultimate (ketiganya): lewat fetch supaya masuk cache */
-        var FETCHES = ["ult-05s.mp4", "ult-05s-b.mp4", "ult-05s-c.mp4"];
+        /* Video ultimate (ketiganya) + video latar home screen
+           home-bg.mp4: lewat fetch supaya masuk cache */
+        var FETCHES = ["ult-05s.mp4", "ult-05s-b.mp4", "ult-05s-c.mp4", "home-bg.mp4"];
         /* SELURUH file suara game: 12 suara × 2 format (utama .ogg +
            cadangan .mp3). Keduanya diunduh semua — format yang dipilih
            browser lewat canPlayType maupun format cadangan yang dicoba
@@ -2828,9 +2913,9 @@
           "tidak-takut-v1.ogg", "tidak-takut-v1.mp3",
           "bgm-loop-v1.ogg", "bgm-loop-v1.mp3"
         ];
-        /* Total gerbang: 41 gambar + 3 video + 24 file suara + gambar
-           loading (inline, sudah tiba bersama HTML) = 69 data */
-        var TOTAL = 69;
+        /* Total gerbang: 42 gambar + 4 video + 24 file suara + gambar
+           loading (inline, sudah tiba bersama HTML) = 71 data */
+        var TOTAL = 71;
         var done = 0, finished = false;
         /* Titik "hampir selesai" (±99%): beri tahu skrip game SEKALI
            supaya suara latar (musik + ambience) DICOBA dimulai sekarang,
@@ -2942,7 +3027,7 @@
         }
         render();
         /* Titik mulai unduhan: dipanggil SEKALI, otomatis, tepat di
-           bawah ini — unduhan 69 data langsung berjalan saat halaman
+           bawah ini — unduhan 71 data langsung berjalan saat halaman
            dimuat, tanpa gerbang atau klik apa pun sebelumnya */
         var mulaiJalan = false;
         window.__startPreload = function () {
@@ -7517,14 +7602,16 @@
          terasa seperti tombol sungguhan — area tombol menyala & mengecil
          (kelas .pressed, melengkapi :active) — lalu kartu tutorial menghilang
          dengan fade + mengecil sedikit dan overlay ikut memudar; game TIDAK
-         langsung dimulai: overlay disembunyikan, KABUT yang SUDAH
-         menutupi papan sejak awal (di belakang kartu) membuka ke
-         samping (openFog, total 1,6 detik: membuka 600ms,
-         lalu jeda 1 detik sesudah kabut hilang), pop-up hitung mundur
-         3-2-1 tampil di atas papan yang sudah terender (3 detik), dan
-         startGame BARU dipanggil setelah hitung mundur selesai.
-         Kelas-kelas animasi dibersihkan lagi sesudah game dimulai
-         supaya kartu tampil segar saat menu dibuka kembali */
+         langsung dimulai: overlay disembunyikan dan HOME SCREEN tampil
+         (alur baru atas permintaan Harith: loading → kartu ini → home
+         screen → gameplay). Rangkaian mulai game yang dulu dipicu tombol
+         ini — KABUT membuka ke samping (openFog, total 1,6 detik:
+         membuka 600ms, lalu jeda 1 detik sesudah kabut hilang), pop-up
+         hitung mundur 3-2-1, lalu startGame — sekarang dipicu tombol
+         Play di home screen (lihat blok "Home screen" tepat di bawah
+         penangan ini); isi & logika rangkaiannya TIDAK berubah.
+         Kelas-kelas animasi kartu dibersihkan lagi sesudah overlay
+         tersembunyi supaya kartu tampil segar bila ditampilkan lagi */
       $("startBtn").addEventListener("click", function () {
         var card = $("tutorialCard"), ov = $("startOverlay"), btn = $("startBtn");
         if (card.classList.contains("leaving")) return;
@@ -7578,15 +7665,105 @@
         ov.classList.add("fading");
         setTimeout(function () {
           ov.classList.add("hidden");
-          openFog(function () {
-            runCountdown(function () {
-              startGame(false);
-              btn.classList.remove("pressed");
-              card.classList.remove("leaving");
-              ov.classList.remove("fading");
-            });
-          });
+          btn.classList.remove("pressed");
+          card.classList.remove("leaving");
+          ov.classList.remove("fading");
+          /* Alur baru: sesudah kartu keluar, yang tampil adalah HOME
+             SCREEN — rangkaian kabut → hitung mundur → game menunggu
+             tombol Play di sana (lihat blok "Home screen" di bawah) */
+          showHomeScreen();
         }, reducedMotion ? 60 : 400);
+      });
+      /* ---------- Home screen (desain kiriman Harith) ----------
+         Tampil sesudah kartu tutorial ("Mulai Bermain") dan sesudah
+         kembali ke menu dari dalam game (tombol Keluar ke Menu /
+         Menu Utama kini mengarah ke sini, bukan ke kartu tutorial).
+         Dua tombol saja:
+           - Play: sembunyikan home screen, jeda video latar, lalu
+             jalankan rangkaian mulai game yang SUDAH ADA persis
+             seperti dulu dipicu kartu tutorial — openFog (kabut
+             membuka 600ms, kedua canvas beku, drift berhenti) →
+             jeda bersih 1 detik → runCountdown (600ms/angka, suara
+             lewat whenCountReady) → startGame. Isi/logika rangkaian
+             itu TIDAK diubah, hanya pemicunya yang pindah ke sini.
+           - Leaderboard: buka pop-up leaderboard yang SUDAH ADA
+             (openLbPopup — fungsi yang sama dengan tombol leaderboard
+             di HUD). Pop-upnya (z-40) tampil DI ATAS home screen
+             (z-25); selama terbuka game membeku lewat flag __lbOpen
+             seperti biasa, dan sesudah ditutup pemain kembali ke
+             home screen ini.
+         Video latar dijeda saat game jalan (hemat baterai) dan
+         dilanjutkan lagi tiap home screen ditampilkan; ikut dijeda
+         saat tab disembunyikan (visibilitychange). Untuk
+         prefers-reduced-motion video TIDAK diputar (poster/frame
+         pertamanya yang tampil diam) — berbeda dari style.css
+         desain yang menyembunyikan videonya, supaya gambar tombol
+         Play/Leaderboard pada video tetap terlihat & bisa ditekan */
+      var homeVideo = $("home-bg");
+      function homeTryPlay() {
+        if (!homeVideo || reducedMotion) return;
+        try {
+          var p = homeVideo.play();
+          if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+      }
+      function homePauseVideo() {
+        if (!homeVideo) return;
+        try { homeVideo.pause(); } catch (e) {}
+      }
+      function showHomeScreen() {
+        var hs = $("homeScreen");
+        if (!hs) return;
+        hs.classList.remove("hidden");
+        homeTryPlay();
+      }
+      function hideHomeScreen() {
+        var hs = $("homeScreen");
+        if (hs) hs.classList.add("hidden");
+        homePauseVideo();
+      }
+      /* Mode debug desain: ?debug=1 menampilkan kotak slot kuning */
+      if (/[?&]debug=1/.test(location.search)) document.body.classList.add("debug");
+      /* Video mulai dalam keadaan dijeda (home screen masih
+         tersembunyi di balik layar loading & kartu tutorial);
+         diputar homeTryPlay begitu home screen ditampilkan */
+      homePauseVideo();
+      if (homeVideo) {
+        /* Autoplay yang terblokir webview dicoba lagi saat video
+           siap & saat gestur pertama — pola yang sama seperti
+           app.js desain; hanya berjalan bila home screen tampil */
+        homeVideo.addEventListener("canplay", function () {
+          var hs = $("homeScreen");
+          if (hs && !hs.classList.contains("hidden")) homeTryPlay();
+        });
+      }
+      ["pointerdown", "touchstart", "keydown"].forEach(function (ev) {
+        window.addEventListener(ev, function () {
+          var hs = $("homeScreen");
+          if (hs && !hs.classList.contains("hidden")) homeTryPlay();
+        }, { once: true, passive: true });
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) { homePauseVideo(); return; }
+        var hs = $("homeScreen");
+        if (hs && !hs.classList.contains("hidden")) homeTryPlay();
+      });
+      var homePlayBtnEl = $("homePlayBtn");
+      if (homePlayBtnEl) homePlayBtnEl.addEventListener("click", function () {
+        var hs = $("homeScreen");
+        if (!hs || hs.classList.contains("hidden")) return;
+        sfxClick();
+        hideHomeScreen();
+        openFog(function () {
+          runCountdown(function () {
+            startGame(false);
+          });
+        });
+      });
+      var homeLbBtnEl = $("homeLbBtn");
+      if (homeLbBtnEl) homeLbBtnEl.addEventListener("click", function () {
+        sfxClick();
+        openLbPopup();
       });
       /* Tombol "Main Lagi" transparan pada kartu kalah: efek tekannya sama
          seperti tombol "Mulai Bermain" di kartu tutorial — area tombol
@@ -7615,7 +7792,9 @@
         layoutSprites();
         $("soonOverlay").classList.add("hidden");
         resetFog();
-        $("startOverlay").classList.remove("hidden");
+        /* Menu utama sekarang adalah HOME SCREEN (bukan kartu
+           tutorial lagi) — lihat blok "Home screen" */
+        showHomeScreen();
         setPrompt("Siap untuk memulai!", "watch");
         setStatus("Siap untuk memulai!", "Tekan tombol Mulai di layar pembuka");
         /* Kembali ke menu: slot "?" tetap dirender (bukan dikosongkan)
@@ -7897,7 +8076,9 @@
         updatePauseIcon();
         $("pauseOverlay").classList.add("hidden");
         resetFog();
-        $("startOverlay").classList.remove("hidden");
+        /* Keluar ke menu sekarang mengarah ke HOME SCREEN (bukan
+           kartu tutorial lagi) — lihat blok "Home screen" */
+        showHomeScreen();
         setPrompt("Siap untuk memulai!", "watch");
         setStatus("Siap untuk memulai!", "Tekan tombol Mulai di layar pembuka");
         /* Kembali ke menu: slot "?" tetap dirender (bukan dikosongkan)
