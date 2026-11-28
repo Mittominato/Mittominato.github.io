@@ -2368,10 +2368,13 @@
       }
       /* ================================================================
          HOMESCREEN (menu utama, permintaan Harith 2026-11-28): lapisan
-         menu di atas latar game yang sama — poster "Ingat Mantra" di
-         atas tengah, tombol "Mulai" tepat di bawahnya, tombol
-         "Peringkat" di paling bawah, ikon Discord hiasan di pojok
-         kanan atas. Latar & animasi latarnya (air terjun, kunang-
+         menu di atas latar game yang sama — poster "Ingat Mantra",
+         tombol "Mulai" & tombol "Peringkat" tersusun sebagai SATU
+         kelompok terpusat di tengah layar (horizontal & vertikal):
+         jarak bawah poster ke atas "Mulai" = 15% tinggi stage, jarak
+         bawah "Mulai" ke atas "Peringkat" = 10% tinggi stage, dan
+         kedua tombol berukuran SETENGAH dari ukuran awalnya; ikon
+         Discord hiasan di pojok kanan atas. Latar & animasi latarnya (air terjun, kunang-
          kunang, meteor di canvas .bg-fx) TETAP berjalan seperti di
          gameplay; yang disembunyikan selama homescreen tampil hanyalah
          elemen gameplay (kelas .home-on pada .stage): karakter, boss,
@@ -2383,7 +2386,7 @@
          ================================================================ */
       .stage > .homescreen {
         position: absolute; inset: 0; z-index: 18;
-        display: flex; flex-direction: column; align-items: center;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
         padding: calc(12px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));
         opacity: 0;
         transition: opacity .45s ease;
@@ -2402,7 +2405,7 @@
       /* Wadah tiap elemen homescreen: jangkar halo cahaya & partikel
          pengorbit di sisi-sisinya */
       .home-item { position: relative; flex: none; }
-      .home-poster { width: min(88vw, 470px); margin-top: clamp(8px, 4dvh, 38px); }
+      .home-poster { width: min(88vw, 470px); margin-top: 0; }
       .home-poster-img {
         position: relative; z-index: 1;
         display: block; width: 100%; height: auto;
@@ -2414,7 +2417,7 @@
          berkas tombol kiriman Harith itu sendiri */
       .home-btn {
         position: relative; z-index: 1;
-        display: block; width: min(74vw, 330px);
+        display: block; width: min(37vw, 165px);
         padding: 0; margin: 0;
         border: none; background: none;
         cursor: pointer;
@@ -2423,8 +2426,10 @@
       }
       .home-btn img { display: block; width: 100%; height: auto; pointer-events: none; }
       .home-btn:active { transform: scale(.96); }
-      .home-play { margin-top: clamp(10px, 2.2dvh, 22px); }
-      .home-rank { margin-top: auto; margin-bottom: clamp(6px, 3dvh, 30px); }
+      /* Jarak poster -> Mulai = 15% tinggi stage; Mulai -> Peringkat =
+         10% tinggi stage (stage setinggi 100dvh, jadi dvh = % tinggi stage) */
+      .home-play { margin-top: 15dvh; }
+      .home-rank { margin-top: 10dvh; }
       /* Halo cahaya lembut di belakang poster/tombol: gradasi radial
          STATIS yang hanya bernapas lewat opacity (murah di GPU) */
       .home-glow {
@@ -2472,8 +2477,8 @@
       /* Layar pendek (lanskap): elemen homescreen diperkecil supaya
          poster + kedua tombol tetap muat tanpa tumpang tindih */
       @media (max-height: 500px) {
-        .home-poster { width: min(52vw, 470px); margin-top: 2px; }
-        .home-btn { width: min(40vw, 330px); }
+        .home-poster { width: min(52vw, 470px); margin-top: 0; }
+        .home-btn { width: min(20vw, 165px); }
         .home-discord { width: 38px; }
       }
       /* ---------- Keadaan papan selama homescreen tampil ----------
@@ -2755,8 +2760,8 @@
            Utama". Isinya HANYA desain kiriman Harith di atas latar game
            yang sama (animasi latar canvas .bg-fx tetap berjalan di
            belakangnya; elemen gameplay disembunyikan kelas .home-on):
-           poster "Ingat Mantra" di atas tengah, tombol "Mulai" tepat di
-           bawahnya, tombol "Peringkat" di paling bawah, ikon Discord
+           poster "Ingat Mantra", tombol "Mulai" & tombol "Peringkat"
+           sebagai satu kelompok terpusat di tengah layar, ikon Discord
            HIASAN di pojok kanan atas (tanpa aksi ketuk). Tiap elemen
            dikelilingi halo cahaya bernapas + partikel cahaya pengorbit
            (.home-glow & .orbit, lihat blok CSS homescreen) supaya terasa
