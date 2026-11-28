@@ -2841,28 +2841,30 @@
              berjalan, sampai tuntas. Video baru dipakai sesudah
              mantra selesai, jadi waktunya panjang.
            Video ultimate TIDAK masuk gerbang loading.
-         Pemanasan suara mengikuti unduhan suara di dalam gerbang:
-         begitu sepasang file (.ogg + .mp3) satu suara selesai
-         diunduh, skrip game diberi tahu lewat
-         window.__onSoundReady(nama) dan elemen <audio> suara itu
-         langsung dibuat & di-load dari cache yang sudah hangat, jadi
-         suaranya selesai ter-decode & siap berbunyi seketika; begitu
-         SELURUH suara tuntas, skrip game diberi tahu lewat
-         window.__onPreloadComplete dan pemanasan menyeluruh yang
-         sama seperti dulu dijalankan sebagai pengaman terakhir.
+         Decode suara pendek mengikuti unduhan suara di dalam
+         gerbang: begitu sepasang file (.ogg + .mp3) satu suara
+         selesai diunduh, skrip game diberi tahu lewat
+         window.__onSoundReady(nama) dan suara itu langsung
+         di-DECODE menjadi AudioBuffer (fetch -> arrayBuffer ->
+         decodeAudioData dari cache yang sudah hangat), jadi
+         suaranya siap berbunyi seketika; begitu SELURUH suara
+         tuntas, skrip game diberi tahu lewat
+         window.__onPreloadComplete dan decode menyeluruh yang sama
+         dijalankan sebagai pengaman terakhir. Musik latar tetap
+         elemen <audio> (dipanaskan seperti sebelumnya).
          Khusus hitung mundur, runCountdown juga MENUNGGU keempat
-         elemen suaranya benar-benar siap diputar sebelum angka
-         pertama tampil (whenCountReady, batas aman 1,5 detik), jadi
+         buffer suaranya selesai ter-decode sebelum angka pertama
+         tampil (whenCountReady, batas aman 1,5 detik), jadi
          suara "tiga/dua/satu" tetap berbunyi TEPAT bersama animasi
          angkanya — satu paket per angka (lihat whenCountReady di
          skrip game). Penantian itu dimulai sejak klik Play, sejajar
-         animasi kabut, dan elemennya dipancing buffer sungguhan
-         (primeCount: putar bisu sesaat di dalam gestur klik "Mulai
-         Bermain" & Play) — fetch gerbang hanya menghangatkan cache,
-         sedangkan load() saja tidak mem-buffer audio di webview HP,
-         jadi tanpa pancingan itu whenCountReady menunggu sampai
-         batas amannya dan hitung mundur terasa menggantung seperti
-         belum terunduh (keluhan pemilik yang diperbaiki di sini).
+         animasi kabut. Inilah perbaikan P1 atas keluhan jeda mati
+         sebelum hitung mundur: dulu suara memakai elemen <audio>
+         yang load()-nya tidak mem-buffer apa pun di webview HP
+         sampai ada play(), sehingga hitung mundur menunggu
+         kesiapan elemen di tempat; kini decodeAudioData menyiapkan
+         buffer sungguhan sejak di gerbang, dan gestur klik hanya
+         perlu me-resume AudioContext-nya.
          Setiap data BAGIAN 1 yang selesai menaikkan penghitung: teks
          status "mengunduh N/68 data" berubah dan isian bar mengikuti
          N/68 PERSIS (bukan animasi waktu seperti dulu); unduhan
@@ -2988,10 +2990,10 @@
              BAGIAN 2 langsung dimulai — ketiga video ultimate
              diunduh diam-diam di latar belakang (startUltDownloads
              di bawah) dan terus berjalan apa pun layar yang tampil
-             sesudahnya. Pemanasan elemen suara TIDAK menunggu titik
-             ini: tiap suara dipanaskan begitu sepasang filenya
+             sesudahnya. Decode suara pendek TIDAK menunggu titik
+             ini: tiap suara di-decode begitu sepasang filenya
              selesai di dalam gerbang (window.__onSoundReady), dan
-             pemanasan menyeluruh (window.__onPreloadComplete)
+             decode menyeluruh (window.__onPreloadComplete)
              menyusul begitu seluruh suara tuntas (allAudioDone di
              bawah) */
           startUltDownloads();
@@ -3075,12 +3077,14 @@
            sama: ulang sampai 3 percobaan, lalu dianggap selesai
            supaya tidak menggantung) */
         var audioFilesLeft = 0, audioAllFired = false;
-        /* Seluruh file suara selesai: jalankan pemanasan menyeluruh —
-           skrip game membuat & me-load SEMUA elemen <audio>-nya dari
-           cache hangat, jadi tidak ada suara yang baru mulai diunduh
-           di tengah permainan. Bendera window.__preloadComplete
-           menutup kemungkinan urutan terbalik (suara tuntas sebelum
-           skrip game sempat mendaftar) */
+        /* Seluruh file suara selesai: jalankan decode menyeluruh —
+           skrip game me-decode SEMUA suara pendeknya menjadi
+           AudioBuffer dari cache hangat (musik latar tetap elemen
+           <audio> yang di-load), jadi tidak ada suara yang baru
+           mulai diunduh di tengah permainan. Bendera
+           window.__preloadComplete menutup kemungkinan urutan
+           terbalik (suara tuntas sebelum skrip game sempat
+           mendaftar) */
         function allAudioDone() {
           if (audioAllFired) return;
           audioAllFired = true;
@@ -3092,7 +3096,7 @@
         /* Unduh sepasang file satu suara; tiap file yang selesai
            menaikkan penghitung loading, dan begitu KEDUA formatnya
            selesai, beri tahu skrip game (window.__onSoundReady)
-           supaya elemen <audio> suara itu langsung dibuat & di-load
+           supaya suara itu langsung di-decode menjadi AudioBuffer
            dari cache hangat — tidak menunggu seluruh gerbang tuntas */
         function preloadPair(pair) {
           var left = 2;
@@ -3621,54 +3625,164 @@
         /* Ping kilau bernada tinggi, singkat */
         tone(3380 * mul, 0.12, "sine", VOL.magic * 0.32, null, 0.03);
       }
+      /* ---------- Suara pendek sebagai AudioBuffer (Web Audio) ----------
+         PERUBAHAN P1 (laporan optimasi): suara-suara PENDEK game —
+         hitung mundur (tiga/dua/satu/mulai), salah pencet, berhasil,
+         tawa boss lvl 3 & 4, tiga kalimat tanpa sebab penyihir
+         (sihir-hidup / tidak-kalah / tidak-takut), dan suara mantra
+         per level — TIDAK lagi memakai elemen <audio>. Alasannya:
+         di webview HP, load() pada elemen audio TIDAK benar-benar
+         mem-buffer data sampai ada play() sungguhan, jadi hitung
+         mundur sempat menunggu kesiapan suara (jeda mati yang
+         dikeluhkan pemilik) walau file-nya sudah terunduh di gerbang
+         loading. Kini tiap suara pendek di-DECODE SEKALI menjadi
+         AudioBuffer memakai AudioContext yang sudah ada (ac()):
+         fetch -> arrayBuffer -> decodeAudioData, hasilnya disimpan
+         di peta bufs[nama]. Memutarnya tinggal createBufferSource()
+         + gain sesuai volume suara itu + start() — instan, tanpa
+         menunggu readyState apa pun. Format dipilih lewat
+         canPlayType seperti pola lama (OGG bila bisa, kalau tidak
+         MP3); bila decodeAudioData format utama GAGAL, format
+         satunya dicoba (sebagian webview tidak men-decode OGG).
+         decodeAudioData BOLEH dipanggil sebelum interaksi pengguna
+         (di dalam gerbang loading), tetapi ac().resume() tetap
+         dipanggil di dalam gestur klik ("Mulai Bermain" & Play —
+         lihat resumeAudio) supaya konteks benar-benar aktif saat
+         suara pertama dibutuhkan. Bila buffer belum siap saat
+         dipanggil, pemutaran DILEWATI DIAM-DIAM (tidak crash) —
+         pemanggil yang menunggu akhir suara selalu punya timer
+         pengaman seperti sebelumnya. Suara PANJANG tetap elemen
+         <audio> seperti sebelumnya: musik latar (bgm-loop-v1) dan
+         audio video ultimate tidak berubah sama sekali */
+      var bufs = {};       /* nama dasar (tanpa ekstensi) -> AudioBuffer hasil decode */
+      var bufState = {};   /* nama -> "loading" | "ready" | "failed" */
+      var bufWaiters = {}; /* nama -> [fn(ok)] penunggu hasil decode */
+      var bufPlaying = {}; /* nama -> BufferSource yang SEDANG berbunyi */
+      var oggProbeEl = null; /* elemen <audio> sekali pakai untuk uji canPlayType */
+      function oggSupported() {
+        if (!oggProbeEl) { try { oggProbeEl = document.createElement("audio"); } catch (e) {} }
+        if (!oggProbeEl || !oggProbeEl.canPlayType) return false;
+        try { return !!oggProbeEl.canPlayType('audio/ogg; codecs="vorbis"'); } catch (e) { return false; }
+      }
+      function bufNotify(name, ok) {
+        var ws = bufWaiters[name] || [];
+        bufWaiters[name] = [];
+        ws.forEach(function (fn) { try { fn(ok); } catch (e) {} });
+      }
+      /* Muat & decode satu suara pendek ke bufs[name]. Idempoten:
+         suara yang sudah siap / sedang dimuat tidak dimuat ulang.
+         Kegagalan format utama (fetch gagal / decode ditolak)
+         mencoba format cadangan sekali; keduanya gagal -> state
+         "failed" dan pemutaran nama itu dilewati diam-diam */
+      function loadSfxBuf(name, ogg, mp3) {
+        if (bufState[name] === "ready" || bufState[name] === "loading") return;
+        var ctx = ac();
+        if (!ctx || !ctx.decodeAudioData || typeof fetch !== "function") {
+          bufState[name] = "failed"; bufNotify(name, false); return;
+        }
+        bufState[name] = "loading";
+        var oggOk = oggSupported();
+        var first = oggOk ? ogg : mp3, second = oggOk ? mp3 : ogg;
+        function failOver(isFallback) {
+          if (!isFallback) { attempt(second, true); return; }
+          bufState[name] = "failed"; bufNotify(name, false);
+        }
+        function attempt(url, isFallback) {
+          fetch(url).then(function (res) {
+            if (!res.ok) throw new Error("http " + res.status);
+            return res.arrayBuffer();
+          }).then(function (ab) {
+            /* Bentuk callback (didukung semua webview); promise
+               yang ikut dikembalikan ditelan supaya penolakan
+               decode tidak jadi error konsol tak tertangani —
+               jalur gagalnya lewat callback error di sini */
+            var dp = ctx.decodeAudioData(ab, function (buf) {
+              bufs[name] = buf;
+              bufState[name] = "ready";
+              bufNotify(name, true);
+            }, function () { failOver(isFallback); });
+            if (dp && dp.catch) dp.catch(function () {});
+          }, function () { failOver(isFallback); });
+        }
+        attempt(first, false);
+      }
+      /* Putar buffer satu suara SEKALI dari awal lewat gain
+         bervolume vol (jalur volume yang sama seperti SFX Web Audio
+         lain: gain -> destination). onEnded (opsional) dipanggil
+         TEPAT saat suara benar-benar selesai — pengganti event
+         'ended' elemen audio. Mengembalikan BufferSource-nya, atau
+         null bila tidak berbunyi (mute, buffer belum siap, atau
+         konteks tidak ada) — pemanggil TIDAK boleh menggantungkan
+         alur hanya pada onEnded; timer pengaman tetap wajib ada */
+      function playBuf(name, vol, onEnded) {
+        if (S.muted) return null;
+        var buf = bufs[name];
+        if (!buf) return null;
+        var ctx = ac(); if (!ctx) return null;
+        try {
+          var src = ctx.createBufferSource();
+          src.buffer = buf;
+          var g = ctx.createGain();
+          g.gain.value = vol;
+          src.connect(g); g.connect(ctx.destination);
+          bufPlaying[name] = src;
+          src.onended = function () {
+            if (bufPlaying[name] === src) delete bufPlaying[name];
+            if (onEnded) { try { onEnded(); } catch (e) {} }
+          };
+          src.start();
+          return src;
+        } catch (e) { return null; }
+      }
+      /* Hentikan buffer satu suara yang sedang berbunyi (onended-nya
+         tetap menyala; pemanggil menjaga lewat nomor sesi seperti
+         pola elemen audio sebelumnya) */
+      function stopBuf(name) {
+        var src = bufPlaying[name];
+        if (!src) return;
+        delete bufPlaying[name];
+        try { src.stop(); } catch (e) {}
+      }
+      function isBufPlaying(name) { return !!bufPlaying[name]; }
+      /* Resume AudioContext di dalam GESTUR klik: decode boleh
+         berjalan sebelum gestur, tetapi konteks yang suspended
+         harus di-resume dari gestur ("Mulai Bermain" & Play) */
+      function resumeAudio() {
+        var ctx = ac();
+        if (ctx && ctx.resume) {
+          try { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+        }
+      }
       /* ---------- Suara salah pencet: file kiriman pemilik ----------
          Nada salah tekan sintetis yang lama DIGANTI file kiriman
-         pemilik "sihirnya_salah.mp3" (1,72 detik, mono) lewat elemen
-         <audio> yang file-nya EKSTERNAL di samping index.html, sama
-         seperti musik latar & video ultimate (TIDAK di-inline sebagai
+         pemilik "sihirnya_salah.mp3" (1,72 detik, mono) sebagai
+         AudioBuffer Web Audio (lihat blok AudioBuffer di atas):
+         file-nya EKSTERNAL di samping index.html, sama seperti
+         musik latar & video ultimate (TIDAK di-inline sebagai
          base64/data URI):
            - "sfx-salah-v1.ogg" — utama (20.258 byte)
            - "sfx-salah-v1.mp3" — cadangan (44.522 byte)
          Format dipilih lewat canPlayType seperti pola BGM: OGG bila
-         bisa diputar, kalau tidak pakai MP3; dan bila file utama
-         gagal dimuat, format cadangan dicoba sekali. Elemen dibuat
-         sekali dan di-PRELOAD sesudah gestur "Mulai Bermain"
-         (preloadSalah, dipanggil dari penangan tombol itu) supaya
-         bunyinya instan saat salah pencet, tanpa jeda unduh. Volume
-         elemen 0,8 — file-nya pendek dan pemilik jelas mau suaranya
-         terdengar. Suara ini ikut tombol mute (S.muted) seperti SFX
-         lain: saat mute, sfxWrong tidak memutar apa pun */
+         bisa diputar, kalau tidak pakai MP3; dan bila decode format
+         utama gagal, format cadangan dicoba sekali. Buffer-nya
+         di-decode di dalam gerbang loading (preloadSalah juga tetap
+         dipanggil dari gestur "Mulai Bermain" sebagai pengaman)
+         supaya bunyinya instan saat salah pencet, tanpa jeda unduh.
+         Volume gain 0,8 — file-nya pendek dan pemilik jelas mau
+         suaranya terdengar. Suara ini ikut tombol mute (S.muted)
+         seperti SFX lain: saat mute, sfxWrong tidak memutar apa pun */
       var SFX_SALAH_OGG = "sfx-salah-v1.ogg";
       var SFX_SALAH_MP3 = "sfx-salah-v1.mp3";
-      var salahEl = null;  /* elemen <audio> suara salah, dibuat sekali */
-      function salahElement() {
-        if (salahEl) return salahEl;
-        var el = document.createElement("audio");
-        el.volume = 0.8;
-        el.preload = "auto";
-        /* Pilih format berdasarkan dukungan browser: pakai OGG bila
-           bisa diputar, kalau tidak pakai MP3 */
-        var oggOk = false;
-        try { oggOk = !!(el.canPlayType && el.canPlayType('audio/ogg; codecs="vorbis"')); } catch (e) {}
-        el.src = oggOk ? SFX_SALAH_OGG : SFX_SALAH_MP3;
-        /* Jaring pengaman: bila format utama gagal dimuat, coba
-           format cadangan sekali */
-        el.addEventListener("error", function () {
-          if (el.src.indexOf(".ogg") >= 0) { el.src = SFX_SALAH_MP3; }
-        });
-        salahEl = el;
-        return el;
-      }
-      /* Preload sesudah gestur "Mulai Bermain": elemen dibuat & file
-         dimuat sekarang, jadi salah pencet pertama pun langsung bunyi */
-      function preloadSalah() { try { salahElement().load(); } catch (e) {} }
+      var SALAH_NAME = "sfx-salah-v1";  /* kunci buffer suara salah di bufs */
+      /* Muat & decode buffer suara salah dari cache hangat gerbang */
+      function preloadSalah() { loadSfxBuf(SALAH_NAME, SFX_SALAH_OGG, SFX_SALAH_MP3); }
       function sfxWrong() {
         /* ANTI-TABRAKAN TAWA: salah pencet BARU membatalkan urutan
            tawa dari salah pencet sebelumnya — baik yang masih
-           MENUNGGU (jeda 3 detik sesudah suara salah selesai) maupun
-           yang SEDANG berbunyi: timer dibatalkan, suara tawa
-           dihentikan, sesi dinaikkan supaya rantai lama mati — lalu
-           urutannya mulai lagi dari suara salah yang baru ini
+           MENUNGGU (jeda sesudah suara salah selesai) maupun yang
+           SEDANG berbunyi: timer dibatalkan, suara tawa dihentikan,
+           sesi dinaikkan supaya rantai lama mati — lalu urutannya
+           mulai lagi dari suara salah yang baru ini
            (lihat cancelKetawa & armKetawaAfterSalah) */
         cancelKetawa();
         if (S.muted) return;
@@ -3676,50 +3790,48 @@
            kalimat tanpa sebab penyihir yang sedang berbunyi &
            me-reset jeda bicaranya (lihat wizTalkSalahInterrupt) */
         wizTalkSalahInterrupt();
-        var el = salahElement();
-        try {
-          el.currentTime = 0;
-          var p = el.play();
-          /* play() yang ditolak webview tidak dibiarkan jadi error
-             tak tertangani */
-          if (p && p.catch) p.catch(function () {});
-        } catch (e) {}
-        /* Rantai tawa boss: begitu suara salah ini BENAR-BENAR
-           selesai, tunggu 3 detik lalu SATU suara tawa berbunyi
-           acak (lihat armKetawaAfterSalah) */
-        armKetawaAfterSalah();
+        /* Putar buffer suara salah dari awal. Rantai tawa boss
+           dipasang lewat token rantai ini: begitu suara salah
+           BENAR-BENAR selesai (onended BufferSource), tawa dipasang
+           1 detik sesudahnya; timer pengaman 2.720ms menjalankan
+           rantai yang sama bila buffer belum siap / onended tak
+           kunjung datang (lihat armKetawaAfterSalah) */
+        var token = { session: ketawaSession, fired: false };
+        ketawaArmToken = token;
+        playBuf(SALAH_NAME, 0.8, function () { armKetawaAfterSalah(token); });
+        setTimeout(function () { armKetawaAfterSalah(token); }, 2720);
       }
       /* ---------- Suara tawa boss sesudah salah pencet: DUA file kiriman pemilik ----------
          Sesudah suara "sihirnya salah" selesai, boss MENERTAWAKAN
-         pemain: 3 detik sesudah suara salah BENAR-BENAR selesai
+         pemain: 1 detik sesudah suara salah BENAR-BENAR selesai
          berbunyi, SATU dari dua suara tawa kiriman pemilik berbunyi
          ACAK (dipilih seperti pickWizLine pada suara tanpa sebab —
          suara yang sama tidak terulang dua kali berturut-turut):
          (1) "hahahah, sihirmu meleset" (file "lvl3_ketawa.mp3",
          2,77 detik) dan (2) "KAU LUPA!" (file "lvl4_ketawa.mp3",
-         2,12 detik). Keduanya lewat elemen <audio> SENDIRI yang
-         file-nya EKSTERNAL di samping index.html, sama seperti
-         suara salah pencet & kalimat tanpa sebab (TIDAK di-inline
-         sebagai base64/data URI):
+         2,12 detik). Keduanya AudioBuffer SENDIRI (lihat blok
+         AudioBuffer di atas) yang file-nya EKSTERNAL di samping
+         index.html, sama seperti suara salah pencet & kalimat
+         tanpa sebab (TIDAK di-inline sebagai base64/data URI):
            - "ketawa-lvl3-v1.ogg" — utama tawa ke-1 (26.920 byte)
            - "ketawa-lvl3-v1.mp3" — cadangan tawa ke-1 (61.240 byte)
            - "ketawa-lvl4-v1.ogg" — utama tawa ke-2 (22.548 byte)
            - "ketawa-lvl4-v1.mp3" — cadangan tawa ke-2 (50.791 byte)
          Format dipilih lewat canPlayType seperti pola suara file
          lain: OGG bila bisa diputar, kalau tidak pakai MP3; dan
-         bila file utama gagal dimuat, format cadangan dicoba
-         sekali. Elemen dibuat sekali dan di-PRELOAD sesudah gestur
-         "Mulai Bermain" (preloadKetawa3/preloadKetawa4, dipanggil
-         dari penangan tombol itu bersama preloadSalah dkk.) supaya
-         siap berbunyi tanpa jeda saat gilirannya tiba. Volume
-         elemen 0,8 (sama seperti suara salah pencet), ikut tombol
-         mute (S.muted) seperti SFX lain: saat mute tawa tidak
-         berbunyi sama sekali.
+         bila decode format utama gagal, format cadangan dicoba
+         sekali. Buffer di-decode di dalam gerbang loading
+         (preloadKetawa3/preloadKetawa4 juga tetap dipanggil dari
+         gestur "Mulai Bermain" bersama preloadSalah dkk. sebagai
+         pengaman) supaya siap berbunyi tanpa jeda saat gilirannya
+         tiba. Volume gain 0,8 (sama seperti suara salah pencet),
+         ikut tombol mute (S.muted) seperti SFX lain: saat mute
+         tawa tidak berbunyi sama sekali.
          URUTAN (dipicu dari sfxWrong lewat armKetawaAfterSalah):
-         suara salah diputar → event 'ended' elemen salah (dengan
-         timer pengaman seperti pola playBerhasil supaya game tidak
-         menggantung bila ended tak kunjung datang) → tunggu 3.000ms
-         → tawa acak berbunyi → begitu tawa SELESAI, jeda suara
+         suara salah diputar → onended BufferSource suara salah
+         (dengan timer pengaman seperti pola playBerhasil supaya
+         game tidak menggantung bila onended tak kunjung datang)
+         → tunggu 1.000ms → tawa acak berbunyi → begitu tawa SELESAI, jeda suara
          tanpa sebab di-reset mulai dari 0 (scheduleWizTalk dipasang
          ulang di finish playKetawa, jadi jeda acak 7–10 detik yang
          baru dihitung sejak tawa selesai).
@@ -3734,66 +3846,36 @@
          (lihat wizTalkFire) */
       var KETAWA3_OGG = "ketawa-lvl3-v1.ogg";
       var KETAWA3_MP3 = "ketawa-lvl3-v1.mp3";
-      var ketawa3El = null;  /* elemen <audio> tawa ke-1, dibuat sekali */
-      function ketawa3Element() {
-        if (ketawa3El) return ketawa3El;
-        var el = document.createElement("audio");
-        el.volume = 0.8;
-        el.preload = "auto";
-        /* Pilih format berdasarkan dukungan browser: pakai OGG bila
-           bisa diputar, kalau tidak pakai MP3 */
-        var oggOk = false;
-        try { oggOk = !!(el.canPlayType && el.canPlayType('audio/ogg; codecs="vorbis"')); } catch (e) {}
-        el.src = oggOk ? KETAWA3_OGG : KETAWA3_MP3;
-        /* Jaring pengaman: bila format utama gagal dimuat, coba
-           format cadangan sekali */
-        el.addEventListener("error", function () {
-          if (el.src.indexOf(".ogg") >= 0) { el.src = KETAWA3_MP3; }
-        });
-        ketawa3El = el;
-        return el;
-      }
-      /* Preload sesudah gestur "Mulai Bermain": elemen dibuat & file
-         dimuat sekarang, jadi tawanya siap berbunyi tanpa jeda */
-      function preloadKetawa3() { try { ketawa3Element().load(); } catch (e) {} }
+      var KETAWA3_NAME = "ketawa-lvl3-v1";  /* kunci buffer tawa ke-1 di bufs */
+      /* Muat & decode buffer tawa ke-1 dari cache hangat gerbang
+         (pemicu pengaman juga tetap dipanggil dari gestur "Mulai
+         Bermain") supaya siap berbunyi tanpa jeda */
+      function preloadKetawa3() { loadSfxBuf(KETAWA3_NAME, KETAWA3_OGG, KETAWA3_MP3); }
       /* ---------- Tawa ke-2: "KAU LUPA!" ----------
-         Elemen <audio> SENDIRI untuk tawa ke-2, pola persis sama
-         seperti tawa ke-1: file EKSTERNAL di samping index.html,
-         format dipilih lewat canPlayType (OGG dulu, fallback MP3,
-         format cadangan dicoba sekali bila yang utama gagal
-         dimuat), volume 0,8, ikut tombol mute (S.muted), dan
-         di-PRELOAD sesudah gestur "Mulai Bermain" (preloadKetawa4) */
+         Buffer SENDIRI untuk tawa ke-2, pola persis sama seperti
+         tawa ke-1: file EKSTERNAL di samping index.html, format
+         dipilih lewat canPlayType (OGG dulu, fallback MP3, format
+         cadangan dicoba sekali bila decode yang utama gagal),
+         volume gain 0,8, ikut tombol mute (S.muted), dan di-decode
+         di gerbang loading (preloadKetawa4 juga tetap dipanggil
+         dari gestur "Mulai Bermain" sebagai pengaman) */
       var KETAWA4_OGG = "ketawa-lvl4-v1.ogg";
       var KETAWA4_MP3 = "ketawa-lvl4-v1.mp3";
-      var ketawa4El = null;  /* elemen <audio> tawa ke-2, dibuat sekali */
-      function ketawa4Element() {
-        if (ketawa4El) return ketawa4El;
-        var el = document.createElement("audio");
-        el.volume = 0.8;
-        el.preload = "auto";
-        var oggOk = false;
-        try { oggOk = !!(el.canPlayType && el.canPlayType('audio/ogg; codecs="vorbis"')); } catch (e) {}
-        el.src = oggOk ? KETAWA4_OGG : KETAWA4_MP3;
-        el.addEventListener("error", function () {
-          if (el.src.indexOf(".ogg") >= 0) { el.src = KETAWA4_MP3; }
-        });
-        ketawa4El = el;
-        return el;
-      }
-      function preloadKetawa4() { try { ketawa4Element().load(); } catch (e) {} }
+      var KETAWA4_NAME = "ketawa-lvl4-v1";  /* kunci buffer tawa ke-2 di bufs */
+      function preloadKetawa4() { loadSfxBuf(KETAWA4_NAME, KETAWA4_OGG, KETAWA4_MP3); }
       /* Daftar suara tawa: tiap urutan tawa tiba, SATU suara dipilih
          ACAK dari daftar ini (pickKetawa). guard = timer pengaman
-         per suara (durasi file + kelonggaran) bila event ended tak
+         per suara (durasi file + kelonggaran) bila onended tak
          kunjung datang */
       var KETAWA_LINES = [
-        { el: ketawa3Element, guard: 3400 },
-        { el: ketawa4Element, guard: 2800 }
+        { name: KETAWA3_NAME, guard: 3400 },
+        { name: KETAWA4_NAME, guard: 2800 }
       ];
       var ketawaLast = -1;       /* indeks tawa terakhir yang diputar */
-      var ketawaTimer = null;    /* timer jeda 3 detik yang sedang menunggu */
+      var ketawaTimer = null;    /* timer jeda yang sedang menunggu */
       var ketawaSession = 0;     /* nomor sesi urutan — sesi lama gugur begitu naik */
       var ketawaPlaying = false; /* tawa sedang berbunyi */
-      var ketawaEl = null;       /* elemen tawa yang SEDANG berbunyi */
+      var ketawaName = null;     /* nama buffer tawa yang SEDANG berbunyi */
       /* Pilih tawa berikutnya secara acak; bila hasilnya sama
          dengan tawa sebelumnya, acak ulang — tawa yang sama tidak
          terulang dua kali berturut-turut (pola pickWizLine) */
@@ -3805,7 +3887,7 @@
         ketawaLast = idx;
         return KETAWA_LINES[idx];
       }
-      /* Hentikan SEMUA urutan tawa: timer jeda 3 detik dibatalkan,
+      /* Hentikan SEMUA urutan tawa: timer jeda 1 detik dibatalkan,
          suara tawa yang sedang berbunyi dihentikan, sesi dinaikkan
          supaya rantai & timer pengaman lama mati. Dipanggil di awal
          sfxWrong (salah pencet baru membatalkan tawa lama), dari
@@ -3814,40 +3896,35 @@
       function cancelKetawa() {
         ketawaSession++;
         if (ketawaTimer) { clearTimeout(ketawaTimer); ketawaTimer = null; }
-        [ketawa3El, ketawa4El].forEach(function (el) {
-          if (el) { try { el.pause(); el.currentTime = 0; } catch (e) {} }
-        });
+        stopBuf(KETAWA3_NAME);
+        stopBuf(KETAWA4_NAME);
         ketawaPlaying = false;
-        ketawaEl = null;
+        ketawaName = null;
       }
-      /* Pasang rantai tawa untuk suara salah yang BARU diputar
-         (dipanggil dari sfxWrong tepat sesudah play()): tawa hanya
-         mulai SETELAH suara salah BENAR-BENAR selesai — ditandai
-         event 'ended' pada elemen salah. PENGAMAN seperti pola
-         playBerhasil: bila ended tak kunjung datang (file gagal
-         dimuat/diputar), timer pengaman (durasi file salah 1,72
-         detik + 1 detik = 2.720ms) tetap menjalankan rantainya —
-         game tidak menggantung menunggu suara. Sesudah suara salah
-         selesai, TUNGGU 3.000ms, lalu tawa acak berbunyi
-         (playKetawa). Semua langkah memeriksa nomor sesi: salah
-         pencet baru (cancelKetawa) menaikkan sesi, jadi rantai
-         lama gugur di setiap titik */
-      function armKetawaAfterSalah() {
-        var session = ketawaSession;
-        var el = salahElement();
-        var fired = false;
-        function onSalahDone() {
-          if (fired) return; fired = true;
-          el.removeEventListener("ended", onSalahDone);
+      /* Token rantai tawa dari suara salah TERAKHIR: sfxWrong
+         membuat token baru tiap salah pencet, jadi rantai lama
+         (onended maupun timer pengamannya) gugur begitu token
+         berganti / sesi tawa naik */
+      var ketawaArmToken = null;
+      /* Jalankan rantai tawa untuk suara salah yang BARU diputar:
+         dipanggil dari sfxWrong lewat onended BufferSource suara
+         salah (tawa hanya mulai SETELAH suara salah BENAR-BENAR
+         selesai) ATAU lewat timer pengaman 2.720ms di sfxWrong
+         (durasi file salah 1,72 detik + 1 detik) bila onended tak
+         kunjung datang — game tidak menggantung menunggu suara.
+         Sesudah suara salah selesai, TUNGGU 1.000ms, lalu tawa
+         acak berbunyi (playKetawa). Token memastikan langkah ini
+         berjalan SEKALI untuk rantai yang masih berlaku */
+      function armKetawaAfterSalah(token) {
+        if (!token || token.fired || token !== ketawaArmToken) return;
+        token.fired = true;
+        var session = token.session;
+        if (session !== ketawaSession) return;
+        ketawaTimer = setTimeout(function () {
+          ketawaTimer = null;
           if (session !== ketawaSession) return;
-          ketawaTimer = setTimeout(function () {
-            ketawaTimer = null;
-            if (session !== ketawaSession) return;
-            playKetawa(session);
-          }, 1000);
-        }
-        el.addEventListener("ended", onSalahDone);
-        setTimeout(onSalahDone, 2720);
+          playKetawa(session);
+        }, 1000);
       }
       /* Putar tawanya sekarang: SATU suara dipilih ACAK dari
          KETAWA_LINES (tidak mengulang tawa sebelumnya). TAWA
@@ -3855,7 +3932,7 @@
          kebetulan sedang berbunyi saat tawa mau mulai DIHENTIKAN
          PAKSA seketika (pola yang sama seperti interupsi suara
          salah pencet) sebelum tawa mulai. Begitu tawa SELESAI
-         (event ended; timer pengaman line.guard bila ended tak
+         (onended; timer pengaman line.guard bila onended tak
          kunjung datang), jeda suara tanpa sebab di-RESET mulai
          dari 0: scheduleWizTalk dipasang ulang di finish, jadi
          jeda acak 7–10 detik yang baru dihitung sejak tawa
@@ -3871,29 +3948,23 @@
           hideWizBubble();
         }
         var line = pickKetawa();
-        var el = line.el();
-        ketawaEl = el;
+        ketawaName = line.name;
         ketawaPlaying = true;
         var finished = false;
         function finish() {
           if (finished || session !== ketawaSession) return;
           finished = true;
           ketawaPlaying = false;
-          if (ketawaEl === el) ketawaEl = null;
-          el.removeEventListener("ended", finish);
+          if (ketawaName === line.name) ketawaName = null;
           /* RESET JEDA BICARA DARI 0: jadwal bicara dipasang ulang
              sekarang, tepat saat tawa selesai */
           if (S.phase !== "idle" && S.phase !== "over") scheduleWizTalk(false);
         }
-        el.addEventListener("ended", finish);
         setTimeout(finish, line.guard);
-        try {
-          el.currentTime = 0;
-          var p = el.play();
-          /* play() yang ditolak webview tidak dibiarkan jadi error
-             tak tertangani — timer pengaman yang menyelesaikan */
-          if (p && p.catch) p.catch(function () {});
-        } catch (e) {}
+        /* BufferSource berbunyi dari awal; onended-nya menjalankan
+           finish. Bila buffer belum siap, playBuf melewati diam-diam
+           dan timer pengaman di atas yang menyelesaikan */
+        playBuf(line.name, 0.8, finish);
       }
       /* ---------- Suara ledakan hati: letupan sederhana sintetis ----------
          Berbunyi BERSAMAAN dengan sfxWrong setiap kali nyawa berkurang
@@ -3985,25 +4056,27 @@
       }
       /* ---------- Suara "berhasil": file kiriman pemilik ----------
          File kiriman pemilik "berhasil.mp3" (1,80 detik, mono; suara
-         nyata 0–1,5 detik lalu memudar habis) lewat elemen <audio>
-         yang file-nya EKSTERNAL di samping index.html, sama seperti
-         suara salah pencet (TIDAK di-inline sebagai base64/data URI):
+         nyata 0–1,5 detik lalu memudar habis) sebagai AudioBuffer
+         Web Audio (lihat blok AudioBuffer di atas): file-nya
+         EKSTERNAL di samping index.html, sama seperti suara salah
+         pencet (TIDAK di-inline sebagai base64/data URI):
            - "berhasil-v1.ogg" — utama (21.622 byte)
            - "berhasil-v1.mp3" — cadangan (45.776 byte)
          Format dipilih lewat canPlayType seperti pola suara file
          lain: OGG bila bisa diputar, kalau tidak pakai MP3; dan bila
-         file utama gagal dimuat, format cadangan dicoba sekali.
-         Elemen dibuat sekali dan di-PRELOAD sesudah gestur "Mulai
-         Bermain" (preloadBerhasil, dipanggil dari penangan tombol
-         itu) supaya siap saat dibutuhkan. Volume elemen 0,8 (sama
-         seperti suara salah pencet), ikut tombol mute (S.muted)
-         seperti SFX lain. Suara ini HANYA berbunyi di jalur mantra
-         lengkap mode cerita: suara mulai berbunyi TEPAT SAAT sigil
-         ronde terakhir mengecil (lihat slotFlightToMantra — lebih
-         awal dari kedip nama mantra, supaya pemain tidak menunggu
-         lama), berjalan bersamaan dengan sisa urutan visual, dan
-         video ultimate MENUNGGU sampai suara SELESAI SEPENUHNYA
-         (event ended) — lihat playBerhasil & ultimateSequence.
+         decode format utama gagal, format cadangan dicoba sekali.
+         Buffer di-decode di dalam gerbang loading (preloadBerhasil
+         juga tetap dipanggil dari gestur "Mulai Bermain" sebagai
+         pengaman) supaya siap saat dibutuhkan. Volume gain 0,8
+         (sama seperti suara salah pencet), ikut tombol mute
+         (S.muted) seperti SFX lain. Suara ini HANYA berbunyi di
+         jalur mantra lengkap mode cerita: suara mulai berbunyi
+         TEPAT SAAT sigil ronde terakhir mengecil (lihat
+         slotFlightToMantra — lebih awal dari kedip nama mantra,
+         supaya pemain tidak menunggu lama), berjalan bersamaan
+         dengan sisa urutan visual, dan video ultimate MENUNGGU
+         sampai suara SELESAI SEPENUHNYA (onended BufferSource)
+         — lihat playBerhasil & ultimateSequence.
          Mode bebas tidak berubah.
          PERAN BARU: suara ini kini CADANGAN — yang diutamakan di
          momen yang sama adalah SUARA MANTRA per nama file (bagian
@@ -4011,39 +4084,22 @@
          suara untuk mantra level itu belum ada atau gagal diputar */
       var SFX_BERHASIL_OGG = "berhasil-v1.ogg";
       var SFX_BERHASIL_MP3 = "berhasil-v1.mp3";
-      var berhasilEl = null;  /* elemen <audio> suara berhasil, dibuat sekali */
-      function berhasilElement() {
-        if (berhasilEl) return berhasilEl;
-        var el = document.createElement("audio");
-        el.volume = 0.8;
-        el.preload = "auto";
-        /* Pilih format berdasarkan dukungan browser: pakai OGG bila
-           bisa diputar, kalau tidak pakai MP3 */
-        var oggOk = false;
-        try { oggOk = !!(el.canPlayType && el.canPlayType('audio/ogg; codecs="vorbis"')); } catch (e) {}
-        el.src = oggOk ? SFX_BERHASIL_OGG : SFX_BERHASIL_MP3;
-        /* Jaring pengaman: bila format utama gagal dimuat, coba
-           format cadangan sekali */
-        el.addEventListener("error", function () {
-          if (el.src.indexOf(".ogg") >= 0) { el.src = SFX_BERHASIL_MP3; }
-        });
-        berhasilEl = el;
-        return el;
-      }
-      /* Preload sesudah gestur "Mulai Bermain": elemen dibuat & file
-         dimuat sekarang, jadi suaranya siap saat mantra lengkap */
-      function preloadBerhasil() { try { berhasilElement().load(); } catch (e) {} }
+      var BERHASIL_NAME = "berhasil-v1";  /* kunci buffer suara berhasil di bufs */
+      /* Muat & decode buffer suara berhasil dari cache hangat
+         gerbang (pemicu pengaman juga tetap dipanggil dari gestur
+         "Mulai Bermain") supaya siap saat mantra lengkap */
+      function preloadBerhasil() { loadSfxBuf(BERHASIL_NAME, SFX_BERHASIL_OGG, SFX_BERHASIL_MP3); }
       /* Putar suara mantra lengkap & kembalikan janji yang selesai
-         begitu suara SELESAI SEPENUHNYA (event ended dari elemen
-         audio). Yang berbunyi di momen ini sekarang adalah SUARA
+         begitu suara SELESAI SEPENUHNYA (onended BufferSource).
+         Yang berbunyi di momen ini sekarang adalah SUARA
          MANTRA level ini (lihat playMantraVoice sesudah bagian ini):
          rekaman pemilik yang MENGUCAPKAN mantra itu sendiri, dari
          file bernama sesuai mantranya. Bila file mantra itu BELUM
          ADA atau gagal diputar, suara "berhasil" lama yang berbunyi
          (playBerhasilFile) — persis seperti sebelumnya, jadi game
          tidak pernah rusak selagi pemilik merekam mantra satu per
-         satu. PENGAMAN WAJIB: bila elemen gagal dimuat/diputar atau
-         ended tak kunjung datang (file tidak ada, browser
+         satu. PENGAMAN WAJIB: bila buffer gagal di-decode/diputar
+         atau onended tak kunjung datang (file tidak ada, browser
          memblokir), janji tetap selesai lewat timer pengaman —
          game TIDAK BOLEH macet menunggu suara, video ultimate tetap
          diputar sesudahnya. Janji bernilai false bila run sudah
@@ -4079,29 +4135,21 @@
           });
         });
       }
-      /* Putar file "berhasil-v1" persis seperti semula: janji
-         selesai begitu suara SELESAI SEPENUHNYA (event ended),
-         dengan timer pengaman 2.800ms (durasi file 1,8 detik +
-         1 detik) supaya game tidak macet bila ended tak kunjung
-         datang. Janji bernilai false bila run sudah berganti */
+      /* Putar buffer "berhasil-v1" persis seperti semula: janji
+         selesai begitu suara SELESAI SEPENUHNYA (onended
+         BufferSource), dengan timer pengaman 2.800ms (durasi file
+         1,8 detik + 1 detik) supaya game tidak macet bila onended
+         tak kunjung datang atau buffer belum siap. Janji bernilai
+         false bila run sudah berganti */
       function playBerhasilFile(id) {
         return new Promise(function (resolve) {
-          var el = berhasilElement();
           var done = false;
           function finish() {
             if (done) return; done = true;
-            el.removeEventListener("ended", finish);
             resolve(id === S.run);
           }
-          el.addEventListener("ended", finish);
           setTimeout(finish, 2800);
-          try {
-            el.currentTime = 0;
-            var p = el.play();
-            /* play() yang ditolak webview tidak dibiarkan jadi error
-               tak tertangani — timer pengaman yang menyelesaikan */
-            if (p && p.catch) p.catch(function () {});
-          } catch (e) {}
+          playBuf(BERHASIL_NAME, 0.8, finish);
         });
       }
       /* ---------- Suara mantra: rekaman pengucapan mantra per nama file ----------
@@ -4118,13 +4166,14 @@
            - "<nama-mantra>.mp3" — cadangan
          Format dipilih lewat canPlayType seperti pola suara file
          lain: OGG bila bisa diputar, kalau tidak pakai MP3; dan bila
-         file utama gagal dimuat, format cadangan dicoba sekali.
-         SATU elemen <audio> dipakai ulang untuk semua mantra:
-         src-nya diganti mengikuti mantra level yang sedang berjalan.
-         File di-PRELOAD saat level dimulai (preloadMantraVoice,
+         decode format utama gagal, format cadangan dicoba sekali.
+         Tiap mantra di-decode menjadi AudioBuffer-nya sendiri di
+         peta bufs (kunci = nama mantra), jadi buffer mantra level
+         mana pun yang sudah pernah dimuat tetap siap dipakai lagi.
+         Buffer dimuat saat level dimulai (preloadMantraVoice,
          dipanggil dari setupBoss tepat sesudah pickMantra memilih
          mantra level itu) supaya sudah siap saat mantra selesai.
-         Volume elemen 0,8 (sama seperti suara berhasil), ikut tombol
+         Volume gain 0,8 (sama seperti suara berhasil), ikut tombol
          mute (S.muted) lewat jalur playBerhasil — suara mantra hanya
          berbunyi dari playBerhasil, sama seperti suara berhasil.
          FALLBACK WAJIB & DIAM-DIAM: pemilik merekam mantra satu per
@@ -4137,10 +4186,8 @@
          di-deploy (pemilik belum mengirim rekamannya) — yang
          dibangun hanya mekanismenya, dan jalur fallback ke suara
          berhasil itulah yang berjalan sampai file pertamanya tiba */
-      var mantraEl = null;        /* elemen <audio> suara mantra, dibuat sekali */
-      var mantraElName = "";      /* nama mantra yang src-nya sedang dimuat mantraEl */
-      var mantraElFailed = false; /* file mantra ini dipastikan tidak ada / gagal total */
-      var mantraElReady = false;  /* file mantra ini sudah termuat & siap diputar */
+      var mantraBufName = "";        /* nama mantra yang buffer-nya terakhir diminta */
+      var mantraVoicePlaying = false; /* suara mantra SEDANG berbunyi (buffer) */
       /* Nama file (tanpa ekstensi) dari mantra AKTIF level ini:
          bagian-bagian mantra digabung "-" dan dihurufkecilkan.
          Hasilnya kosong di luar mode cerita / bila belum ada mantra
@@ -4149,62 +4196,37 @@
         if (!storyMode() || !S.mantra || !S.mantra.length) return "";
         return S.mantra.join("-").toLowerCase();
       }
-      function mantraElement(name) {
-        if (!mantraEl) {
-          var el = document.createElement("audio");
-          el.volume = 0.8;
-          el.preload = "auto";
-          el.addEventListener("canplay", function () { mantraElReady = true; });
-          el.addEventListener("loadedmetadata", function () { mantraElReady = true; });
-          /* Jaring pengaman format, pola yang sama seperti suara
-             file lain: format utama (OGG) gagal dimuat → coba format
-             cadangan (MP3) sekali; MP3 pun gagal → file mantra ini
-             memang belum ada: tandai gagal secara diam-diam supaya
-             playMantraVoice langsung memakai suara "berhasil" */
-          el.addEventListener("error", function () {
-            if (el.src.indexOf(".ogg") >= 0 && mantraElName) {
-              el.src = mantraElName + ".mp3";
-            } else {
-              mantraElFailed = true;
-            }
-          });
-          mantraEl = el;
-        }
-        if (mantraElName !== name) {
-          mantraElName = name;
-          mantraElFailed = false;
-          mantraElReady = false;
-          /* Pilih format berdasarkan dukungan browser: pakai OGG
-             bila bisa diputar, kalau tidak pakai MP3 */
-          var oggOk = false;
-          try { oggOk = !!(mantraEl.canPlayType && mantraEl.canPlayType('audio/ogg; codecs="vorbis"')); } catch (e) {}
-          mantraEl.src = name + (oggOk ? ".ogg" : ".mp3");
-        }
-        return mantraEl;
-      }
-      /* Preload saat level dimulai (dari setupBoss, tepat sesudah
-         pickMantra): elemen diarahkan ke file mantra level ini &
-         file dimuat sekarang, jadi suaranya siap saat mantra
-         selesai. Bila file belum ada, pemuatan gagal diam-diam
-         (mantraElFailed) dan fallback suara "berhasil" yang
-         berlaku saat mantra selesai — tidak ada error ke pemain */
+      /* Muat & decode buffer suara mantra level ini saat level
+         dimulai (dari setupBoss, tepat sesudah pickMantra): buffer
+         disimpan di bufs[nama mantra], jadi suaranya siap seketika
+         saat mantra selesai. Format dipilih lewat canPlayType
+         (OGG bila bisa, kalau tidak MP3) dan decode yang gagal
+         mencoba format satunya — pola loadSfxBuf yang sama seperti
+         suara pendek lain. Bila file belum ada, decode gagal
+         diam-diam (bufState[nama] = "failed") dan fallback suara
+         "berhasil" yang berlaku saat mantra selesai — tidak ada
+         error ke pemain. File mantra TIDAK ikut gerbang loading:
+         namanya baru diketahui sesudah mantra level terpilih */
       function preloadMantraVoice() {
         try {
           var name = mantraVoiceName();
-          if (name) mantraElement(name).load();
+          if (!name) return;
+          mantraBufName = name;
+          loadSfxBuf(name, name + ".ogg", name + ".mp3");
         } catch (e) {}
       }
       /* Coba putar suara mantra level ini & kembalikan janji.
          Janji selesai TRUE bila suara mantra yang mengisi momen
          mantra selesai ini: video ultimate tetap MENUNGGU sampai
-         suara SELESAI SEPENUHNYA (event ended), pola yang sama
-         seperti playBerhasil. Karena durasi suara mantra berbeda
-         per mantra (2 bagian pendek, 6 bagian lebih panjang),
-         timer pengamannya MENGIKUTI durasi file itu sendiri —
-         durasi + 1 detik bila sudah diketahui, dengan batas atas
-         longgar 15 detik; 8 detik bila durasi belum diketahui —
-         supaya mantra panjang tidak terpotong dan game tidak
-         menggantung menunggu ended yang tak kunjung datang.
+         suara SELESAI SEPENUHNYA (onended BufferSource), pola
+         yang sama seperti playBerhasil. Karena durasi suara
+         mantra berbeda per mantra (2 bagian pendek, 6 bagian
+         lebih panjang), timer pengamannya MENGIKUTI durasi buffer
+         itu sendiri — durasi + 0,25 detik bila sudah diketahui,
+         dengan batas atas longgar 15 detik; 8 detik bila durasi
+         belum diketahui — supaya mantra panjang tidak terpotong
+         dan game tidak menggantung menunggu onended yang tak
+         kunjung datang.
          Janji selesai FALSE — diam-diam, tanpa error apa pun ke
          pemain — bila tidak ada mantra aktif, file mantra belum
          ada / gagal dimuat, atau putarannya gagal, supaya
@@ -4213,73 +4235,67 @@
         return new Promise(function (resolve) {
           var name = mantraVoiceName();
           if (!name) { resolve(false); return; }
-          var el = mantraElement(name);
-          if (mantraElFailed) { resolve(false); return; }
+          mantraBufName = name;
+          loadSfxBuf(name, name + ".ogg", name + ".mp3");
+          if (bufState[name] === "failed") { resolve(false); return; }
           var done = false;
           var safetyTimer = null, waitPoll = null;
           function cleanup() {
-            el.removeEventListener("ended", onEnded);
-            el.removeEventListener("error", onPlayError);
-            el.removeEventListener("canplay", onCanPlay);
             if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
             if (waitPoll) { clearInterval(waitPoll); waitPoll = null; }
           }
           function finish(used) {
             if (done) return; done = true;
             cleanup();
+            mantraVoicePlaying = false;
             resolve(used);
           }
-          function onEnded() { finish(true); }
-          function onPlayError() { finish(false); }
-          function onCanPlay() {
-            if (done) return;
-            el.removeEventListener("canplay", onCanPlay);
-            if (waitPoll) { clearInterval(waitPoll); waitPoll = null; }
-            startPlay();
-          }
           function startPlay() {
-            el.addEventListener("ended", onEnded);
-            el.addEventListener("error", onPlayError);
-            /* Timer pengaman mengikuti durasi file mantra ini */
-            var d = (typeof el.duration === "number" && isFinite(el.duration) && el.duration > 0) ? el.duration : 0;
+            mantraVoicePlaying = true;
+            /* Timer pengaman mengikuti durasi buffer mantra ini
+               (durasi + 0,25 detik, batas atas 15 detik; 8 detik
+               bila durasi entah bagaimana tidak diketahui) — pola
+               guardMs yang sama seperti sebelumnya */
+            var d = bufs[name] ? bufs[name].duration : 0;
             var guardMs = d > 0 ? Math.min(Math.round((d + 0.25) * 1000), 15000) : 8000;
             safetyTimer = setTimeout(function () { finish(true); }, guardMs);
-            try {
-              el.currentTime = 0;
-              var p = el.play();
-              /* play() yang ditolak/gagal berarti file tidak bisa
-                 berbunyi: menyerah diam-diam ke suara "berhasil" —
-                 timer pengaman TIDAK dipakai di jalur ini supaya
-                 suara berhasil tidak tertunda percuma */
-              if (p && p.catch) p.catch(function () { finish(false); });
-            } catch (e) { finish(false); }
+            /* Video ultimate menunggu onended BufferSource ini:
+               suara mantra selesai SEPENUHNYA baru janji selesai
+               true. Bila buffer ternyata tidak bisa berbunyi
+               (playBuf null), menyerah diam-diam ke suara
+               "berhasil" — timer pengaman TIDAK dipakai di jalur
+               ini supaya suara berhasil tidak tertunda percuma */
+            var src = playBuf(name, 0.8, function () { finish(true); });
+            if (!src) finish(false);
           }
-          if (mantraElReady || el.readyState >= 2) { startPlay(); return; }
-          /* Preload belum tuntas (file masih diunduh): tunggu siap
-             sebentar lewat canplay. Bila file ternyata tidak ada,
-             mantraElFailed menyala & jajak di bawah menyerah
-             diam-diam dengan cepat; bila 2,5 detik belum siap juga,
-             menyerah diam-diam — elemen dijeda dulu supaya suara
-             mantra yang terlambat tidak berbunyi menimpa suara
-             "berhasil" yang menggantikannya */
-          el.addEventListener("canplay", onCanPlay);
+          if (bufs[name]) { startPlay(); return; }
+          /* Decode belum tuntas (file masih diunduh/di-decode):
+             tunggu siap sebentar lewat jajak 150ms. Bila file
+             ternyata tidak ada, bufState menjadi "failed" & jajak
+             menyerah diam-diam dengan cepat; bila 2,5 detik belum
+             siap juga, menyerah diam-diam — buffer yang terlambat
+             TIDAK diputar menyusul, jadi tidak ada suara mantra
+             yang menimpa suara "berhasil" yang menggantikannya */
           var waited = 0;
           waitPoll = setInterval(function () {
             waited += 150;
-            if (mantraElFailed) { finish(false); return; }
-            if (waited >= 2500) {
-              try { el.pause(); } catch (e) {}
-              finish(false);
+            if (bufs[name]) {
+              if (waitPoll) { clearInterval(waitPoll); waitPoll = null; }
+              startPlay();
+              return;
             }
+            if (bufState[name] === "failed") { finish(false); return; }
+            if (waited >= 2500) finish(false);
           }, 150);
         });
       }
       /* ---------- Suara hitung mundur 3-2-1: rekaman suara pemilik ----------
          Hitung mundur kini BERBUNYI dengan rekaman suara pemilik
          sendiri — satu suara per angka plus satu suara penanda mulai —
-         lewat elemen <audio> yang file-nya EKSTERNAL di samping
-         index.html, sama seperti suara salah pencet & suara berhasil
-         (TIDAK di-inline sebagai base64/data URI):
+         sebagai AudioBuffer Web Audio (lihat blok AudioBuffer di
+         atas): file-nya EKSTERNAL di samping index.html, sama
+         seperti suara salah pencet & suara berhasil (TIDAK
+         di-inline sebagai base64/data URI):
            - "count-tiga-v1.ogg" — utama "Tiga." (14.156 byte, 1,07 detik)
            - "count-tiga-v1.mp3" — cadangan "Tiga." (34.073 byte)
            - "count-dua-v1.ogg" — utama "Dua" (13.995 byte, 1,07 detik)
@@ -4292,20 +4308,21 @@
              (44.522 byte)
          Format dipilih lewat canPlayType seperti pola suara file
          lain: OGG bila bisa diputar, kalau tidak pakai MP3; dan bila
-         file utama gagal dimuat, format cadangan dicoba sekali.
-         Elemen dibuat sekali dan di-PRELOAD sesudah gestur "Mulai
-         Bermain" (preloadCount, dipanggil dari penangan tombol itu)
-         supaya siap saat hitung mundur jalan (~2 detik kemudian,
-         sesudah kabut membuka & jeda bersih). Volume elemen 0,8
-         (sama seperti suara salah pencet & suara berhasil), ikut
-         tombol mute (S.muted) seperti SFX lain: saat mute tidak ada
-         suara hitung mundur sama sekali. Diputar dari runCountdown:
-         suara tiga/dua/satu tepat saat angkanya tampil, dan suara
-         mulai tepat saat hitung mundur selesai — FIRE-AND-FORGET:
-         game langsung dimulai (done/startGame) tanpa menunggu suara
-         mulai selesai; suara berbunyi mengiringi awal permainan.
-         Tiap pemutaran diulang dari awal (currentTime = 0) supaya
-         hitung mundur berikutnya berbunyi penuh */
+         decode format utama gagal, format cadangan dicoba sekali.
+         Keempat buffer di-decode di dalam gerbang loading
+         (preloadCount juga tetap dipanggil dari gestur "Mulai
+         Bermain" sebagai pengaman) supaya siap saat hitung mundur
+         jalan (~2 detik kemudian, sesudah kabut membuka & jeda
+         bersih). Volume gain 0,8 (sama seperti suara salah pencet
+         & suara berhasil), ikut tombol mute (S.muted) seperti SFX
+         lain: saat mute tidak ada suara hitung mundur sama sekali.
+         Diputar dari runCountdown: suara tiga/dua/satu tepat saat
+         angkanya tampil, dan suara mulai tepat saat hitung mundur
+         selesai — FIRE-AND-FORGET: game langsung dimulai
+         (done/startGame) tanpa menunggu suara mulai selesai; suara
+         berbunyi mengiringi awal permainan. Tiap pemutaran memakai
+         BufferSource baru dari awal supaya hitung mundur
+         berikutnya berbunyi penuh */
       var COUNT_TIGA_OGG = "count-tiga-v1.ogg";
       var COUNT_TIGA_MP3 = "count-tiga-v1.mp3";
       var COUNT_DUA_OGG = "count-dua-v1.ogg";
@@ -4314,151 +4331,83 @@
       var COUNT_SATU_MP3 = "count-satu-v1.mp3";
       var COUNT_MULAI_OGG = "count-mulai-v1.ogg";
       var COUNT_MULAI_MP3 = "count-mulai-v1.mp3";
-      var countEls = {};  /* elemen <audio> suara hitung mundur, dibuat sekali per suara */
-      function countElement(key, ogg, mp3) {
-        if (countEls[key]) return countEls[key];
-        var el = document.createElement("audio");
-        el.volume = 0.8;
-        el.preload = "auto";
-        /* Pilih format berdasarkan dukungan browser: pakai OGG bila
-           bisa diputar, kalau tidak pakai MP3 */
-        var oggOk = false;
-        try { oggOk = !!(el.canPlayType && el.canPlayType('audio/ogg; codecs="vorbis"')); } catch (e) {}
-        el.src = oggOk ? ogg : mp3;
-        /* Jaring pengaman: bila format utama gagal dimuat, coba
-           format cadangan sekali */
-        el.addEventListener("error", function () {
-          if (el.src.indexOf(".ogg") >= 0) { el.src = mp3; }
-        });
-        countEls[key] = el;
-        return el;
-      }
-      function tigaElement() { return countElement("tiga", COUNT_TIGA_OGG, COUNT_TIGA_MP3); }
-      function duaElement() { return countElement("dua", COUNT_DUA_OGG, COUNT_DUA_MP3); }
-      function satuElement() { return countElement("satu", COUNT_SATU_OGG, COUNT_SATU_MP3); }
-      function mulaiElement() { return countElement("mulai", COUNT_MULAI_OGG, COUNT_MULAI_MP3); }
-      /* Preload elemen hitung mundur: keempat elemen dibuat & file
-         dimuat sekarang, jadi suara hitung mundur siap berbunyi
-         tanpa jeda begitu angkanya tampil. Dipanggil dari DUA titik:
-         pemanasan saat gerbang loading tuntas (warmUpAudio — titik
-         utama sekarang) dan gestur "Mulai Bermain" (pengaman) */
+      /* Kunci buffer keempat suara hitung mundur di bufs — nama
+         dasarnya sama persis dengan nama pasangan file di gerbang
+         loading (AUDIO_PAIRS), jadi pemicu decode per suara dari
+         skrip loading (window.__onSoundReady) tinggal memetakan
+         nama yang sama */
+      var COUNT_TIGA_NAME = "count-tiga-v1";
+      var COUNT_DUA_NAME = "count-dua-v1";
+      var COUNT_SATU_NAME = "count-satu-v1";
+      var COUNT_MULAI_NAME = "count-mulai-v1";
+      /* Muat & decode keempat buffer hitung mundur sekarang, jadi
+         suara hitung mundur siap berbunyi seketika begitu angkanya
+         tampil. Dipanggil dari DUA titik: pemanasan saat gerbang
+         loading tuntas (warmUpAudio — titik utama sekarang, di
+         sana decode berjalan dari cache hangat) dan gestur "Mulai
+         Bermain" (pengaman; loadSfxBuf idempoten) */
       function preloadCount() {
-        try { tigaElement().load(); } catch (e) {}
-        try { duaElement().load(); } catch (e) {}
-        try { satuElement().load(); } catch (e) {}
-        try { mulaiElement().load(); } catch (e) {}
+        loadSfxBuf(COUNT_TIGA_NAME, COUNT_TIGA_OGG, COUNT_TIGA_MP3);
+        loadSfxBuf(COUNT_DUA_NAME, COUNT_DUA_OGG, COUNT_DUA_MP3);
+        loadSfxBuf(COUNT_SATU_NAME, COUNT_SATU_OGG, COUNT_SATU_MP3);
+        loadSfxBuf(COUNT_MULAI_NAME, COUNT_MULAI_OGG, COUNT_MULAI_MP3);
       }
-      /* PANCING BUFFER SUNGGUHAN (perbaikan jeda hitung mundur yang
-         dilaporkan pemilik: menekan Play terasa menggantung seperti
-         suara belum terunduh, padahal gerbang loading sudah tuntas).
-         Akar masalahnya: gerbang loading mengunduh file lewat fetch —
-         itu menghangatkan CACHE HTTP, bukan buffer ELEMEN <audio>;
-         dan pemanasan elemen selama ini cuma memanggil load(), yang
-         di webview HP (Chrome Android / Discord) TIDAK benar-benar
-         mem-buffer data audio: preload="auto" di HP hanya petunjuk,
-         pemuatan elemen yang belum pernah diputar berhenti di
-         metadata (readyState 0–1) sampai ada play() sungguhan. Akibatnya
-         whenCountReady menunggu sampai batas amannya di depan hitung
-         mundur — jeda mati itulah yang terasa "belum terunduh".
-         Fungsi ini memaksa buffer sungguhan: di dalam GESTUR klik,
-         tiap elemen hitung mundur yang belum siap DIPUTAR dalam
-         keadaan bisu (muted) lalu segera dijeda & dikembalikan ke
-         detik 0 begitu pemutaran mulai — play() membuat browser
-         mengambil & men-decode datanya dari cache yang sudah hangat,
-         jadi readyState naik ke >= 3 dan whenCountReady lolos
-         seketika. Dipanggil dari DUA gestur: klik "Mulai Bermain"
-         (jauh sebelum Play, jadi buffer punya waktu paling panjang)
-         dan klik Play di home screen (kesempatan terakhir, sejajar
-         animasi kabut). Elemen yang sudah siap / sedang dipancing
-         dilewati; play() yang ditolak (kebijakan autoplay di luar
-         gestur) jatuh kembali ke load() biasa tanpa error */
-      function primeCount() {
-        [tigaElement(), duaElement(), satuElement(), mulaiElement()].forEach(function (el) {
-          if (!el || el.readyState >= 3 || el.__priming) return;
-          el.__priming = true;
-          var wasMuted = el.muted;
-          el.muted = true;
-          function settle(buffered) {
-            if (buffered) {
-              try { el.pause(); } catch (e) {}
-              try { el.currentTime = 0; } catch (e) {}
-            } else {
-              try { el.load(); } catch (e) {}
-            }
-            el.muted = wasMuted;
-            el.__priming = false;
-          }
-          try {
-            var p = el.play();
-            if (p && p.then) {
-              p.then(function () { setTimeout(function () { settle(true); }, 30); },
-                     function () { settle(false); });
-            } else {
-              setTimeout(function () { settle(true); }, 30);
-            }
-          } catch (e) { settle(false); }
-        });
-      }
-      /* Putar satu suara hitung mundur dari awal (currentTime = 0)
-         supaya hitung mundur berikutnya berbunyi penuh. Saat mute
-         tidak berbunyi sama sekali. Fire-and-forget: pemanggil tidak
-         pernah menunggu suara selesai */
-      function playCount(el) {
+      /* CATATAN P1: pancingan buffer lama (primeCount — putar bisu
+         sesaat di dalam gestur klik) DIHAPUS. Dulu ia perlu karena
+         elemen <audio> tidak mem-buffer apa pun dari load() saja
+         di webview HP; kini keempat suara sudah berupa AudioBuffer
+         yang ter-decode penuh di gerbang loading, jadi tidak ada
+         lagi yang perlu dipancing — yang tersisa dari gestur klik
+         hanyalah resumeAudio() (resume konteks di "Mulai Bermain"
+         & Play) */
+      /* Putar satu suara hitung mundur dari awal: tiap pemutaran
+         memakai BufferSource BARU dari buffer yang sama, jadi
+         hitung mundur berikutnya selalu berbunyi penuh. Saat mute
+         tidak berbunyi sama sekali. Fire-and-forget: pemanggil
+         tidak pernah menunggu suara selesai */
+      function playCount(name) {
         if (S.muted) return;
-        try {
-          el.currentTime = 0;
-          var p = el.play();
-          /* play() yang ditolak webview tidak dibiarkan jadi error
-             tak tertangani */
-          if (p && p.catch) p.catch(function () {});
-        } catch (e) {}
+        playBuf(name, 0.8, null);
       }
-      function playCountTiga() { playCount(tigaElement()); }
-      function playCountDua() { playCount(duaElement()); }
-      function playCountSatu() { playCount(satuElement()); }
-      function playCountMulai() { playCount(mulaiElement()); }
+      function playCountTiga() { playCount(COUNT_TIGA_NAME); }
+      function playCountDua() { playCount(COUNT_DUA_NAME); }
+      function playCountSatu() { playCount(COUNT_SATU_NAME); }
+      function playCountMulai() { playCount(COUNT_MULAI_NAME); }
+      /* Keempat buffer hitung mundur sudah ter-decode semua? */
+      function countBufsReady() {
+        return !!(bufs[COUNT_TIGA_NAME] && bufs[COUNT_DUA_NAME] &&
+                  bufs[COUNT_SATU_NAME] && bufs[COUNT_MULAI_NAME]);
+      }
       /* SATUKAN SUARA & ANIMASI ANGKA: panggil cb hanya setelah
-         KEEMPAT elemen suara hitung mundur benar-benar SIAP DIPUTAR
-         (readyState >= 3 = HAVE_FUTURE_DATA: data suaranya sudah
-         cukup ter-buffer untuk mulai berbunyi tanpa menunggu
-         unduhan). runCountdown menunggu lewat fungsi ini sebelum
-         angka pertama tampil, jadi tiap angka dan suaranya adalah
-         SATU paket yang mulai di saat yang persis sama — suara
-         "tiga" bersama animasi angka 3, "dua" bersama angka 2,
-         "satu" bersama angka 1, dan "mulai" bersama game dimulai.
-         Berkat gerbang loading + pemanasan elemen (warmUpAudio) +
-         pancingan buffer sungguhan di gestur klik (primeCount —
-         load() saja tidak mem-buffer apa pun di webview HP),
-         keempatnya normalnya sudah siap jauh sebelum hitung mundur
-         dimulai dan penantian ini selesai seketika; penantian ini
-         pun kini dimulai SEJAK klik Play, sejajar animasi kabut
-         (lihat penangan tombol Play), jadi sisa buffer tertutup
-         durasi kabut. Pemeriksaan berkala 60ms di sini adalah
-         jaring pengamannya (termasuk bila elemen sempat berganti
-         format ogg→mp3). Batas aman 1,5 detik (diturunkan dari 4
-         detik: file-nya hanya 14–45 KB dari cache hangat, jadi
-         elemen yang sehat selalu siap jauh di bawah itu; batas
-         lama justru menjelma jeda mati yang dikeluhkan pemilik):
-         bila ada file yang entah bagaimana tetap tidak siap,
-         hitung mundur TETAP jalan (suara yang belum siap menyusul
-         sebisanya) — game tidak pernah menggantung menunggu suara */
+         KEEMPAT buffer suara hitung mundur sudah TER-DECODE
+         (keempat kuncinya ada di bufs) — buffer yang sudah
+         ter-decode selalu bisa berbunyi seketika, tanpa menunggu
+         readyState apa pun. runCountdown menunggu lewat fungsi ini
+         sebelum angka pertama tampil, jadi tiap angka dan suaranya
+         adalah SATU paket yang mulai di saat yang persis sama —
+         suara "tiga" bersama animasi angka 3, "dua" bersama
+         angka 2, "satu" bersama angka 1, dan "mulai" bersama game
+         dimulai. Berkat decode di gerbang loading (warmUpAudio &
+         __onSoundReady), keempatnya normalnya sudah siap jauh
+         sebelum hitung mundur dimulai dan penantian ini selesai
+         seketika; penantian ini pun dimulai SEJAK klik Play,
+         sejajar animasi kabut (lihat penangan tombol Play), jadi
+         sisa decode apa pun tertutup durasi kabut. Pemeriksaan
+         berkala 60ms di sini hanya jaring pengaman. Batas aman
+         1,5 detik tetap dipertahankan: bila ada buffer yang entah
+         bagaimana tetap belum ter-decode, hitung mundur TETAP
+         jalan (suara yang belum siap dilewati diam-diam oleh
+         playBuf) — game tidak pernah menggantung menunggu suara */
       function whenCountReady(cb) {
-        var els = [tigaElement(), duaElement(), satuElement(), mulaiElement()];
         var fired = false;
         function fire() {
           if (fired) return;
           fired = true;
           cb();
         }
-        function allReady() {
-          for (var i = 0; i < els.length; i++) {
-            if (els[i].readyState < 3) return false;
-          }
-          return true;
-        }
-        if (allReady()) { fire(); return; }
+        if (countBufsReady()) { fire(); return; }
         var iv = setInterval(function () {
-          if (allReady()) { clearInterval(iv); fire(); }
+          if (countBufsReady()) { clearInterval(iv); fire(); }
         }, 60);
         setTimeout(function () { clearInterval(iv); fire(); }, 1500);
       }
@@ -4476,10 +4425,10 @@
          transkripsi) dan (3) "Aku tidak takut padamu." (file
          "tidak_takut.mp3", 2,19 detik, mono; suara sepanjang
          0–2 detik; kalimat diverifikasi lewat transkripsi).
-         Ketiganya lewat elemen
-         <audio> yang file-nya EKSTERNAL di samping index.html, sama
-         seperti suara salah pencet & suara berhasil (TIDAK di-inline
-         sebagai base64/data URI):
+         Ketiganya AudioBuffer Web Audio (lihat blok AudioBuffer
+         di atas) yang file-nya EKSTERNAL di samping index.html,
+         sama seperti suara salah pencet & suara berhasil (TIDAK
+         di-inline sebagai base64/data URI):
            - "sihir-hidup-v1.ogg" — utama kalimat ke-1 (34.195 byte)
            - "sihir-hidup-v1.mp3" — cadangan kalimat ke-1 (65.002 byte)
            - "tidak-kalah-v1.ogg" — utama kalimat ke-2 (45.987 byte)
@@ -4488,13 +4437,14 @@
            - "tidak-takut-v1.mp3" — cadangan kalimat ke-3 (52.045 byte)
          Format dipilih lewat canPlayType seperti pola suara file
          lain: OGG bila bisa diputar, kalau tidak pakai MP3; dan bila
-         file utama gagal dimuat, format cadangan dicoba sekali.
-         Elemen dibuat sekali dan di-PRELOAD sesudah gestur "Mulai
-         Bermain" (preloadHidup, dipanggil dari penangan tombol itu)
-         supaya siap berbunyi tanpa jeda saat gilirannya tiba. Volume
-         elemen 0,64 (ATURAN 5: diturunkan ±20% dari 0,8 semula atas
-         permintaan pemilik — hanya suara tanpa sebab ini yang turun;
-         suara salah/berhasil tetap 0,8), ikut tombol mute (S.muted) seperti
+         decode format utama gagal, format cadangan dicoba sekali.
+         Buffer di-decode di dalam gerbang loading (preloadHidup
+         juga tetap dipanggil dari gestur "Mulai Bermain" sebagai
+         pengaman) supaya siap berbunyi tanpa jeda saat gilirannya
+         tiba. Volume gain 0,64 (ATURAN 5: diturunkan ±20% dari 0,8
+         semula atas permintaan pemilik — hanya suara tanpa sebab
+         ini yang turun; suara salah/berhasil tetap 0,8), ikut
+         tombol mute (S.muted) seperti
          SFX lain: saat mute kalimat tidak berbunyi sama sekali, dan
          bila mute ditekan di tengah kalimat, kalimat berhenti.
          JADWAL: timer pertama dipasang oleh startGame (yaitu
@@ -4523,96 +4473,52 @@
          hanya untuk penyihir & hanya untuk kalimat acak ini */
       var VOICE_HIDUP_OGG = "sihir-hidup-v1.ogg";
       var VOICE_HIDUP_MP3 = "sihir-hidup-v1.mp3";
-      var hidupEl = null;  /* elemen <audio> suara penyihir, dibuat sekali */
-      function hidupElement() {
-        if (hidupEl) return hidupEl;
-        var el = document.createElement("audio");
-        el.volume = 0.64;
-        el.preload = "auto";
-        /* Pilih format berdasarkan dukungan browser: pakai OGG bila
-           bisa diputar, kalau tidak pakai MP3 */
-        var oggOk = false;
-        try { oggOk = !!(el.canPlayType && el.canPlayType('audio/ogg; codecs="vorbis"')); } catch (e) {}
-        el.src = oggOk ? VOICE_HIDUP_OGG : VOICE_HIDUP_MP3;
-        /* Jaring pengaman: bila format utama gagal dimuat, coba
-           format cadangan sekali */
-        el.addEventListener("error", function () {
-          if (el.src.indexOf(".ogg") >= 0) { el.src = VOICE_HIDUP_MP3; }
-        });
-        hidupEl = el;
-        return el;
-      }
-      /* Preload sesudah gestur "Mulai Bermain": elemen dibuat & file
-         dimuat sekarang, jadi kalimat pertama pun siap berbunyi */
-      function preloadHidup() { try { hidupElement().load(); } catch (e) {} }
+      var HIDUP_NAME = "sihir-hidup-v1";  /* kunci buffer kalimat ke-1 di bufs */
+      /* Muat & decode buffer kalimat ke-1 dari cache hangat gerbang
+         (pemicu pengaman juga tetap dipanggil dari gestur "Mulai
+         Bermain") supaya kalimat pertama pun siap berbunyi */
+      function preloadHidup() { loadSfxBuf(HIDUP_NAME, VOICE_HIDUP_OGG, VOICE_HIDUP_MP3); }
       /* ---------- Kalimat ke-2: "Penduduk desa mengandalkanku, aku tidak boleh kalah." ----------
-         Elemen <audio> SENDIRI untuk kalimat ke-2, pola persis sama
+         Buffer SENDIRI untuk kalimat ke-2, pola persis sama
          seperti kalimat ke-1: file EKSTERNAL di samping index.html
          (TIDAK di-inline), format dipilih lewat canPlayType (OGG
          dulu, fallback MP3, dan format cadangan dicoba sekali bila
-         yang utama gagal dimuat), volume 0,64 (Aturan 5: turun ±20%
-         dari 0,8), ikut tombol mute
-         (S.muted) seperti SFX lain, dan di-PRELOAD sesudah gestur
-         "Mulai Bermain" (preloadKalah, dipanggil dari penangan
+         decode yang utama gagal), volume gain 0,64 (Aturan 5:
+         turun ±20% dari 0,8), ikut tombol mute (S.muted) seperti
+         SFX lain, dan di-decode di gerbang loading (preloadKalah
+         juga tetap dipanggil dari gestur "Mulai Bermain", penangan
          tombol yang sama dengan preloadHidup) */
       var VOICE_KALAH_OGG = "tidak-kalah-v1.ogg";
       var VOICE_KALAH_MP3 = "tidak-kalah-v1.mp3";
-      var kalahEl = null;  /* elemen <audio> kalimat ke-2, dibuat sekali */
-      function kalahElement() {
-        if (kalahEl) return kalahEl;
-        var el = document.createElement("audio");
-        el.volume = 0.64;
-        el.preload = "auto";
-        var oggOk = false;
-        try { oggOk = !!(el.canPlayType && el.canPlayType('audio/ogg; codecs="vorbis"')); } catch (e) {}
-        el.src = oggOk ? VOICE_KALAH_OGG : VOICE_KALAH_MP3;
-        el.addEventListener("error", function () {
-          if (el.src.indexOf(".ogg") >= 0) { el.src = VOICE_KALAH_MP3; }
-        });
-        kalahEl = el;
-        return el;
-      }
-      function preloadKalah() { try { kalahElement().load(); } catch (e) {} }
+      var KALAH_NAME = "tidak-kalah-v1";  /* kunci buffer kalimat ke-2 di bufs */
+      function preloadKalah() { loadSfxBuf(KALAH_NAME, VOICE_KALAH_OGG, VOICE_KALAH_MP3); }
       /* ---------- Kalimat ke-3: "Aku tidak takut padamu." ----------
-         Elemen <audio> SENDIRI untuk kalimat ke-3, pola persis sama
+         Buffer SENDIRI untuk kalimat ke-3, pola persis sama
          seperti kalimat ke-1 & ke-2: file EKSTERNAL di samping
          index.html (TIDAK di-inline), format dipilih lewat
          canPlayType (OGG dulu, fallback MP3, dan format cadangan
-         dicoba sekali bila yang utama gagal dimuat), volume 0,64
-         (Aturan 5: turun ±20% dari 0,8),
-         ikut tombol mute (S.muted) seperti SFX lain, dan di-PRELOAD
-         sesudah gestur "Mulai Bermain" (preloadTakut, dipanggil
-         dari penangan tombol yang sama dengan preloadHidup) */
+         dicoba sekali bila decode yang utama gagal), volume gain
+         0,64 (Aturan 5: turun ±20% dari 0,8), ikut tombol mute
+         (S.muted) seperti SFX lain, dan di-decode di gerbang
+         loading (preloadTakut juga tetap dipanggil dari gestur
+         "Mulai Bermain", penangan tombol yang sama dengan
+         preloadHidup) */
       var VOICE_TAKUT_OGG = "tidak-takut-v1.ogg";
       var VOICE_TAKUT_MP3 = "tidak-takut-v1.mp3";
-      var takutEl = null;  /* elemen <audio> kalimat ke-3, dibuat sekali */
-      function takutElement() {
-        if (takutEl) return takutEl;
-        var el = document.createElement("audio");
-        el.volume = 0.64;
-        el.preload = "auto";
-        var oggOk = false;
-        try { oggOk = !!(el.canPlayType && el.canPlayType('audio/ogg; codecs="vorbis"')); } catch (e) {}
-        el.src = oggOk ? VOICE_TAKUT_OGG : VOICE_TAKUT_MP3;
-        el.addEventListener("error", function () {
-          if (el.src.indexOf(".ogg") >= 0) { el.src = VOICE_TAKUT_MP3; }
-        });
-        takutEl = el;
-        return el;
-      }
-      function preloadTakut() { try { takutElement().load(); } catch (e) {} }
+      var TAKUT_NAME = "tidak-takut-v1";  /* kunci buffer kalimat ke-3 di bufs */
+      function preloadTakut() { loadSfxBuf(TAKUT_NAME, VOICE_TAKUT_OGG, VOICE_TAKUT_MP3); }
       /* Daftar kalimat bicara penyihir: tiap jadwal bicara tiba,
          SATU kalimat dipilih ACAK dari daftar ini (pickWizLine) dan
          teks balon diisi teks yang SAMA PERSIS dengan kalimat yang
          diputar. guard = timer pengaman per kalimat (durasi file +
-         kelonggaran) bila event ended tak kunjung datang */
+         kelonggaran) bila onended tak kunjung datang */
       var WIZ_LINES = [
-        { el: hidupElement, text: "Sihir adalah bagian dari hidupku", guard: 3600 },
-        { el: kalahElement, text: "Penduduk desa mengandalkanku, aku tidak boleh kalah.", guard: 4800 },
-        { el: takutElement, text: "Aku tidak takut padamu.", guard: 2800 }
+        { name: HIDUP_NAME, text: "Sihir adalah bagian dari hidupku", guard: 3600 },
+        { name: KALAH_NAME, text: "Penduduk desa mengandalkanku, aku tidak boleh kalah.", guard: 4800 },
+        { name: TAKUT_NAME, text: "Aku tidak takut padamu.", guard: 2800 }
       ];
       var wizTalkLast = -1;  /* indeks kalimat terakhir yang diputar */
-      var wizTalkEl = null;  /* elemen yang SEDANG berbunyi */
+      var wizTalkName = null;  /* nama buffer kalimat yang SEDANG berbunyi */
       /* Pilih kalimat berikutnya secara acak; bila hasilnya sama
          dengan kalimat sebelumnya, acak ulang — kalimat yang sama
          tidak terulang dua kali berturut-turut */
@@ -4625,12 +4531,12 @@
         return WIZ_LINES[idx];
       }
       /* Hentikan suara bicara mana pun yang sedang berbunyi (ketiga
-         elemen kalimat) — dipakai stopWizTalk & wizTalkMuted */
+         buffer kalimat) — dipakai stopWizTalk & wizTalkMuted */
       function pauseWizVoices() {
-        [hidupEl, kalahEl, takutEl].forEach(function (el) {
-          if (el) { try { el.pause(); el.currentTime = 0; } catch (e) {} }
-        });
-        wizTalkEl = null;
+        stopBuf(HIDUP_NAME);
+        stopBuf(KALAH_NAME);
+        stopBuf(TAKUT_NAME);
+        wizTalkName = null;
       }
       /* Balon bicara penyihir: jangkarnya puncak sprite penyihir
          (topi) — left = 45% lebar sprite dari tepi kirinya (tengah
@@ -4716,11 +4622,11 @@
         if (runId !== S.run) return;
         if (S.phase === "idle" || S.phase === "over") return;
         var ultShowing = bgmUlt || !$("ultOverlay").classList.contains("hidden");
-        var berhasilPlaying = !!(berhasilEl && !berhasilEl.paused && !berhasilEl.ended);
+        var berhasilPlaying = isBufPlaying(BERHASIL_NAME);
         /* Suara mantra (pengganti suara "berhasil" di momen mantra
            selesai) yang sedang berbunyi juga menunda kalimat, sama
            seperti suara berhasil: keduanya tidak boleh bersamaan */
-        var mantraPlaying = !!(mantraEl && !mantraEl.paused && !mantraEl.ended);
+        var mantraPlaying = mantraVoicePlaying;
         /* Tawa boss yang sedang berbunyi juga menunda kalimat:
            keduanya tidak boleh berbunyi bersamaan */
         if (S.paused || document.hidden || S.muted || ultShowing || berhasilPlaying || mantraPlaying || wizTalkPlaying || ketawaPlaying) {
@@ -4733,16 +4639,15 @@
          WIZ_LINES (tidak mengulang kalimat sebelumnya), balon
          tampil bersamaan dengan suara mulai dengan teks SELALU
          ". . . ." (bukan isi kalimatnya), hilang begitu suara
-         selesai (event ended). Timer pengaman per kalimat
-         (line.guard: durasi file + kelonggaran) memastikan balon
-         tetap hilang & jadwal tetap lanjut bila ended tak kunjung
-         datang (mis. play() ditolak webview) — jadwal bicara tidak
-         boleh macet. Sesudah selesai, timer berikutnya (tetap
+         selesai (onended BufferSource). Timer pengaman per
+         kalimat (line.guard: durasi file + kelonggaran) memastikan
+         balon tetap hilang & jadwal tetap lanjut bila onended tak
+         kunjung datang (mis. buffer belum siap) — jadwal bicara
+         tidak boleh macet. Sesudah selesai, timer berikutnya (tetap
          5 detik) dipasang di sini */
       function playWizTalk(runId) {
         var line = pickWizLine();
-        var el = line.el();
-        wizTalkEl = el;
+        wizTalkName = line.name;
         var session = ++wizTalkSession;
         wizTalkPlaying = true;
         /* ATURAN JEDA 15 DETIK: kalimat ini adalah bicara pertama
@@ -4763,12 +4668,10 @@
              di bawah adalah jeda PENUH yang dihitung sejak kalimat
              selesai, bukan sejak sentuhannya */
           wizTalkResetPending = false;
-          if (wizTalkEl === el) wizTalkEl = null;
-          el.removeEventListener("ended", finish);
+          if (wizTalkName === line.name) wizTalkName = null;
           hideWizBubble();
           if (runId === S.run && S.phase !== "idle" && S.phase !== "over") scheduleWizTalk(false, runId);
         }
-        el.addEventListener("ended", finish);
         setTimeout(finish, line.guard);
         /* TEKS YANG DITAMPILKAN selalu empat titik dengan spasi
            (". . . .") atas permintaan pemilik — seolah penyihir
@@ -4777,13 +4680,11 @@
            hanya tinggal catatan isi suara, tidak lagi ditampilkan */
         var b = wizBubble(); if (b) b.textContent = ". . . .";
         showWizBubble();
-        try {
-          el.currentTime = 0;
-          var p = el.play();
-          /* play() yang ditolak webview tidak dibiarkan jadi error
-             tak tertangani — timer pengaman yang menyelesaikan sesi */
-          if (p && p.catch) p.catch(function () {});
-        } catch (e) {}
+        /* BufferSource berbunyi dari awal pada gain kalimat 0,64;
+           onended-nya menjalankan finish. Bila buffer belum siap,
+           playBuf melewati diam-diam — timer pengaman di atas yang
+           menyelesaikan sesi, jadwal bicara tidak macet */
+        playBuf(line.name, 0.64, finish);
       }
       /* Hentikan SEMUA bicara penyihir: timer dibatalkan, suara yang
          sedang berbunyi dihentikan, balon disembunyikan. Dipanggil
@@ -4848,7 +4749,7 @@
          Aturan 3 — satu-satunya sentuhan yang boleh menghentikan
          paksa suara tanpa sebab. Bila suara salah berbunyi BERSAMAAN
          dengan kalimat yang sedang berbunyi, kalimat itu DIMATIKAN
-         PAKSA seketika: elemen audionya di-pause, teksnya
+         PAKSA seketika: buffer suaranya dihentikan, teksnya
          disembunyikan, status bicara yang berjalan dibersihkan —
          lalu timer bicara dipasang ulang dengan jeda penuh 5 detik
          (reset ke 0, sama seperti Aturan 1; flag jeda 15 detik
@@ -5048,21 +4949,24 @@
          bendera dari skrip loading membuat percobaan tetap dijalankan */
       if (window.__loadingNearDone) tryEarlyAudio();
 
-      /* ---------- Pemanasan elemen suara saat unduhan suara tuntas ----------
+      /* ---------- Decode suara pendek saat unduhan suara tuntas ----------
          Pembagian unduhan 2 bagian (lihat skrip loading): SELURUH
          file suara diunduh ke cache di dalam GERBANG LOADING, dan
-         tiap suara dipanaskan begitu filenya selesai
+         tiap suara pendek di-decode begitu filenya selesai
          (window.__onSoundReady di bawah). Begitu seluruh suara
-         tuntas, fungsi ini membuat SEMUA elemen <audio> file (musik
-         latar, salah pencet, berhasil, tawa boss, hitung mundur, tiga
-         kalimat penyihir) dan memanggil load() pada masing-masing:
-         datanya datang dari cache yang sudah hangat, jadi elemen
-         selesai ter-decode & siap berbunyi SEKETIKA — tidak ada lagi
-         suara yang baru mulai diunduh saat momennya tiba (penyebab
-         suara telat / tidak sinkron dengan animasi saat game dibuka
-         ulang tanpa cache). Panggilan-panggilan preload yang sama di
-         gestur "Mulai Bermain" TETAP ada sebagai lapis pengaman —
-         elemen yang sudah dibuat & termuat tidak dimuat ulang.
+         tuntas, fungsi ini memicu decode SEMUA suara pendek
+         (salah pencet, berhasil, tawa boss, hitung mundur, tiga
+         kalimat penyihir) menjadi AudioBuffer lewat preload*
+         masing-masing — datanya datang dari cache yang sudah
+         hangat, jadi buffer selesai ter-decode & siap berbunyi
+         SEKETIKA — tidak ada lagi suara yang baru mulai diunduh
+         saat momennya tiba (penyebab suara telat / tidak sinkron
+         dengan animasi saat game dibuka ulang tanpa cache). Musik
+         latar tetap elemen <audio>: elemennya dibuat & di-load di
+         sini seperti sebelumnya. Panggilan-panggilan preload yang
+         sama di gestur "Mulai Bermain" TETAP ada sebagai lapis
+         pengaman — loadSfxBuf idempoten, buffer yang sudah
+         ter-decode tidak di-decode ulang.
          Suara mantra per level (preloadMantraVoice) TIDAK ikut di
          sini: nama filenya mengikuti mantra level yang belum terpilih
          saat loading, dan file-nya memang boleh belum ada (fallback
@@ -5084,17 +4988,17 @@
          pemanasan tetap dijalankan sekarang */
       if (window.__preloadComplete) warmUpAudio();
 
-      /* ---------- Pemanasan per suara selagi gerbang loading berjalan ----------
+      /* ---------- Decode per suara selagi gerbang loading berjalan ----------
          Skrip loading memanggil fungsi ini tiap sepasang file
          (.ogg + .mp3) satu suara selesai diunduh di dalam gerbang:
-         elemen suara itu langsung dibuat & di-load dari cache hangat,
-         tanpa menunggu seluruh gerbang tuntas — jadi suara yang
-         paling cepat dibutuhkan (hitung mundur, yang diunduh paling
-         dulu) siap paling dulu juga. Suara yang belum
-         terunduh saat momennya tiba tetap dimuat elemennya saat itu
-         juga oleh jalur pemakaian biasa, dan hitung mundur tetap
-         dijaga whenCountReady (menunggu siap, batas aman 1,5 detik)
-         + pancingan buffer primeCount di gestur klik */
+         suara itu langsung di-decode menjadi AudioBuffer dari
+         cache hangat (preload* = loadSfxBuf), tanpa menunggu
+         seluruh gerbang tuntas — jadi suara yang paling cepat
+         dibutuhkan (hitung mundur, yang diunduh paling dulu) siap
+         paling dulu juga. Suara yang belum ter-decode saat
+         momennya tiba dilewati diam-diam oleh playBuf, dan hitung
+         mundur tetap dijaga whenCountReady (menunggu keempat
+         buffer ada, batas aman 1,5 detik) */
       window.__onSoundReady = function (name) {
         try {
           if (name.indexOf("count-") === 0) preloadCount();
@@ -7832,13 +7736,13 @@
            "count-mulai-v1") supaya siap berbunyi tanpa jeda saat
            hitung mundur jalan (lihat preloadCount) */
         preloadCount();
-        /* Gestur yang sama juga MEMANCING buffer sungguhan keempat
-           elemen hitung mundur (primeCount: putar bisu sesaat lalu
-           jeda) — di webview HP load() saja tidak mem-buffer data
-           audio, dan tanpa pancingan ini hitung mundur bisa
-           menggantung menunggu kesiapan suara sesudah tombol Play
-           ditekan, seperti yang dikeluhkan pemilik */
-        primeCount();
+        /* Gestur yang sama juga me-RESUME AudioContext
+           (resumeAudio): keempat suara hitung mundur sudah berupa
+           AudioBuffer yang ter-decode sejak gerbang loading, jadi
+           tidak ada lagi yang perlu dipancing — konteks hanya perlu
+           dipastikan aktif di dalam gestur klik supaya buffer bisa
+           langsung berbunyi saat tombol Play ditekan */
+        resumeAudio();
         /* Gestur yang sama juga me-PRELOAD file suara bicara penyihir
            ("sihir-hidup-v1") supaya siap berbunyi tanpa jeda saat
            jadwal acaknya tiba (lihat preloadHidup) */
@@ -7954,11 +7858,12 @@
         var hs = $("homeScreen");
         if (!hs || hs.classList.contains("hidden")) return;
         sfxClick();
-        /* Gestur Play juga memancing buffer sungguhan keempat suara
-           hitung mundur (primeCount) — kesempatan terakhir memaksa
-           elemen benar-benar ter-buffer sebelum hitung mundur,
-           karena load() saja tidak cukup di webview HP */
-        primeCount();
+        /* Gestur Play juga me-RESUME AudioContext (resumeAudio) —
+           kesempatan terakhir memastikan konteks Web Audio aktif
+           sebelum hitung mundur, supaya keempat buffer hitung
+           mundur yang sudah ter-decode langsung berbunyi bersama
+           angkanya */
+        resumeAudio();
         hideHomeScreen();
         /* Penantian kesiapan suara (whenCountReady) dimulai SEKARANG,
            SEJAJAR dengan animasi kabut — dulu penantian ini baru
