@@ -2779,8 +2779,11 @@
            sudut transparan, tanpa latar kotak di belakangnya). Tombol ungu
            "Mulai Bermain" pada gambar BUKAN tombol sungguhan — di atasnya
            ditaruh satu tombol transparan (.tut-play) yang bisa diklik dan
-           punya efek tekan; saat ditekan kartu memudar + mengecil, lalu
-           game dimulai lewat alur startGame yang sama seperti sebelumnya -->
+           punya efek tekan; saat ditekan kartu memudar + mengecil (400ms)
+           dan homescreen yang SUDAH tampil & hidup di belakang kartu
+           sejak gerbang loading tuntas terungkap di bawahnya (fade
+           hanya menghilangkan kartu — homescreen tidak dimunculkan
+           ulang sesudahnya) -->
       <div class="overlay" id="startOverlay">
         <div class="tutorial-card" id="tutorialCard">
           <img src="tutorial-card.webp" alt="Tutorial Ingat Mantra: 1. Perhatikan — tombol mantra akan menyala satu per satu. 2. Ingat urutannya — hafalkan urutan tombol yang menyala. 3. Tekan sesuai urutan — ulangi urutan dengan menekan tombol yang benar." />
@@ -2788,11 +2791,17 @@
         </div>
       </div>
 
-      <!-- HOMESCREEN (menu utama): tampil LANGSUNG sesudah kartu
-           "Mulai Bermain" ditekan, DI ATAS kabut yang masih tertutup
-           (z-index 18 di atas kabut 16; alur: loading → kartu →
-           homescreen → kabut → game/leaderboard) dan menjadi tujuan
-           "Keluar ke Menu" / "Menu Utama". Isinya desain AI baru
+      <!-- HOMESCREEN (menu utama): tampil SEJAK GERBANG LOADING
+           TUNTAS, DI BELAKANG kartu "Mulai Bermain" — dirender &
+           dihidupkan bersamaan dengan kartu, DI ATAS kabut yang
+           masih tertutup (z-index 18 di atas kabut 16), tertimpa
+           overlay kartu (z-20) yang menutupinya & menahan ketukan
+           ke tombol-tombolnya selama kartu masih ada; klik kartu
+           hanya memudarkan kartu (400ms) dan homescreen TERUNGKAP
+           di bawahnya tanpa dimunculkan ulang (alur: loading →
+           kartu + homescreen bersamaan → klik kartu → homescreen
+           terungkap → kabut → game/leaderboard) — dan menjadi
+           tujuan "Keluar ke Menu" / "Menu Utama". Isinya desain AI baru
            (permintaan Harith 2026-11-29) TANPA latar desain itu:
            stage .ai-stage 941x1672 TRANSPARAN melayang di atas latar
            game yang sama (bg-castle.webp + animasi latar canvas
@@ -3204,7 +3213,10 @@
          sudah hangat — tetapi gerbang utamanya adalah tuntasnya
          ke-71 data, bukan waktu. Selesai: bar 100%, lapisan memudar
          (opacity) lalu disembunyikan, kartu tutorial muncul seperti
-         biasa, dan unduhan video ultimate BAGIAN 2 mulai berjalan.
+         biasa — DENGAN homescreen sudah tampil & hidup di belakang
+         kartu pada momen yang sama (finish memberi tahu skrip game
+         lewat window.__onGateDone) — dan unduhan video ultimate
+         BAGIAN 2 mulai berjalan.
          Saat unduhan gerbang mencapai ±99% ("hampir selesai"), skrip game diberi
          tahu SEKALI (nearDone di bawah) supaya suara latar DICOBA
          dimulai saat itu juga — sebelum klik "Mulai Bermain" */
@@ -3333,6 +3345,22 @@
              menyusul begitu seluruh suara tuntas (allAudioDone di
              bawah) */
           startUltDownloads();
+          /* Beri tahu skrip game bahwa gerbang tuntas
+             (window.__onGateDone): HOMESCREEN langsung ditampilkan
+             DI BELAKANG kartu "Mulai Bermain" — bersamaan dengan
+             kartu, di atas kabut yang masih tertutup, persis seperti
+             kabut yang memang sudah ada di belakang kartu sejak
+             awal — supaya seluruh animasi homescreen (bintang,
+             lampu, karakter, partikel) sudah berjalan saat kartu
+             nanti diklik & memudar; klik kartu sesudah itu HANYA
+             menghilangkan kartu, homescreen terungkap tanpa
+             dimunculkan ulang. Bendera window.__gateDone menutup
+             kemungkinan urutan terbalik (gerbang tuntas sebelum
+             skrip game sempat mendaftar) */
+          window.__gateDone = true;
+          if (typeof window.__onGateDone === "function") {
+            try { window.__onGateDone(); } catch (e) {}
+          }
           setTimeout(function () {
             screen.classList.add("done");
             setTimeout(function () { screen.classList.add("hidden"); }, 600);
@@ -8039,18 +8067,21 @@
         veil.classList.add("show", "drifting");
       }
       /* ---------- Homescreen (menu utama) ----------
-         Homescreen adalah MENU UTAMA game sekarang: tampil LANGSUNG
-         sesudah kartu "Mulai Bermain" ditekan — di atas kabut yang
-         MASIH TERTUTUP (z-index homescreen 18 di atas kabut 16, jadi
-         tetap terlihat jelas; kabut baru membuka nanti dari tombol
-         "Mulai" homescreen) — dan menjadi tujuan
-         "Keluar ke Menu" / "Menu Utama" dari overlay jeda & overlay
-         segera-hadir (resetFog TIDAK lagi dipakai jalur-jalur itu —
-         kabut tidak ditutup lagi saat kembali ke menu). Selama
-         homescreen tampil, .stage berkelas .home-on: seluruh elemen
-         gameplay disembunyikan CSS dan yang tersisa hanya latar kastil
-         + animasi latarnya (canvas .bg-fx: air terjun, kunang-kunang,
-         meteor) yang memang terus berjalan seperti di gameplay */
+         Homescreen adalah MENU UTAMA game sekarang: tampil SEJAK
+         GERBANG LOADING TUNTAS, DI BELAKANG kartu "Mulai Bermain" —
+         di atas kabut yang MASIH TERTUTUP (z-index homescreen 18 di
+         atas kabut 16, jadi tetap terlihat jelas; kabut baru membuka
+         nanti dari tombol "Mulai" homescreen), di bawah overlay
+         kartu (z-20) yang menutupinya & menahan semua ketukan ke
+         tombol-tombol homescreen selama kartu masih ada — dan
+         menjadi tujuan "Keluar ke Menu" / "Menu Utama" dari overlay
+         jeda & overlay segera-hadir (resetFog TIDAK lagi dipakai
+         jalur-jalur itu — kabut tidak ditutup lagi saat kembali ke
+         menu). Selama homescreen tampil, .stage berkelas .home-on:
+         seluruh elemen gameplay disembunyikan CSS dan yang tersisa
+         hanya latar kastil + animasi latarnya (canvas .bg-fx: air
+         terjun, kunang-kunang, meteor) yang memang terus berjalan
+         seperti di gameplay */
       function showHomescreen() {
         var stg = $("stage"), hs = $("homeScreen");
         if (!hs) return;
@@ -8061,6 +8092,22 @@
         void hs.offsetWidth;
         hs.classList.add("shown");
       }
+      /* Gerbang loading tuntas → homescreen SUDAH ditampilkan di
+         belakang kartu "Mulai Bermain" (permintaan Harith
+         2026-11-29): skrip loading memanggil window.__onGateDone
+         begitu ke-71 data selesai — pada momen yang sama kartu
+         tampil — dan homescreen dirender & dihidupkan saat itu
+         juga (bintang berkedip, lampu, karakter beranimasi &
+         partikel kilau canvas-nya berjalan lewat kelas .shown,
+         sama seperti tampil biasa), TERTIMPA kartu persis seperti
+         kabut tertimpa kartu sejak awal. Klik "Mulai Bermain"
+         sesudah itu HANYA memudarkan kartu (lihat penangan klik
+         startBtn) — homescreen di bawahnya terungkap apa adanya,
+         TIDAK dimunculkan/di-mount ulang sesudah fade. Bendera
+         window.__gateDone menutup urutan terbalik (gerbang tuntas
+         sebelum skrip ini sempat mendaftar) */
+      window.__onGateDone = showHomescreen;
+      if (window.__gateDone) showHomescreen();
       /* Animasi masuk game dari tombol "Mulai" homescreen —
          urutannya BERURUTAN, bukan bersamaan (permintaan Harith
          2026-11-29):
@@ -8138,15 +8185,14 @@
       /* Tombol "Mulai Bermain" pada kartu tutorial: saat ditekan, tombolnya
          terasa seperti tombol sungguhan — area tombol menyala & mengecil
          (kelas .pressed, melengkapi :active) — lalu kartu tutorial menghilang
-         dengan fade + mengecil sedikit dan overlay ikut memudar; sesudah
-         overlay tersembunyi, rangkaian berjalan dari tombol ini: papan
-         masuk keadaan homescreen (kelas .home-on — seluruh elemen
-         gameplay disembunyikan; pergantian ini terjadi di balik kabut
-         yang masih tertutup, jadi tidak terlihat pemain), lalu
-         HOMESCREEN LANGSUNG tampil (showHomescreen) — TANPA kabut
-         membuka dan TANPA hitung mundur. Homescreen tampil DI ATAS
-         kabut yang masih tertutup (z-index 18 di atas kabut 16)
-         sehingga tetap terlihat jelas. Kabut baru membuka nanti,
+         dengan fade + mengecil sedikit dan overlay ikut memudar; fade itu
+         HANYA menghilangkan kartu & overlay-nya: HOMESCREEN SUDAH tampil
+         & hidup di belakang kartu sejak gerbang loading tuntas
+         (window.__onGateDone di atas — dirender di atas kabut yang masih
+         tertutup, z-index 18 di atas kabut 16, tertimpa overlay kartu
+         z-20), jadi begitu fade tuntas homescreen TERUNGKAP apa adanya
+         di bawahnya — TANPA dimunculkan/di-mount ulang, TANPA kabut
+         membuka dan TANPA hitung mundur. Kabut baru membuka nanti,
          sesudah tombol "Mulai" di homescreen ditekan (lihat
          enterGameFromHome; hitung mundur berjalan di akhir animasi
          masuk di sana, dan runCountdown tetap menjaga sinkron suara
@@ -8219,13 +8265,13 @@
            tiba (lihat preloadKetawa3/preloadKetawa4) */
         preloadKetawa3();
         preloadKetawa4();
-        /* Overlay BARU disembunyikan (display:none) & homescreen
-           tampil SETELAH fade kartu benar-benar tuntas: dipicu
-           transitionend opacity pada overlay, dengan timeout
-           cadangan 520ms (sedikit di atas durasi transisi .4s)
-           untuk webview yang tidak mengirim transitionend. Tidak
-           ada lagi penyembunyian instan — kartu selalu memudar
-           penuh sampai hilang dulu, baru homescreen tampil */
+        /* Overlay BARU disembunyikan (display:none) SETELAH fade
+           kartu benar-benar tuntas: dipicu transitionend opacity
+           pada overlay, dengan timeout cadangan 520ms (sedikit di
+           atas durasi transisi .4s) untuk webview yang tidak
+           mengirim transitionend. Tidak ada penyembunyian instan —
+           kartu selalu memudar penuh sampai hilang dulu, baru
+           homescreen yang sudah tampil di belakangnya terungkap */
         var tutDone = false;
         function finishTutorialFade() {
           if (tutDone) return;
@@ -8235,15 +8281,21 @@
           btn.classList.remove("pressed");
           card.classList.remove("leaving");
           ov.classList.remove("fading");
-          /* Kartu keluar → papan masuk keadaan homescreen (elemen
-             gameplay disembunyikan di balik kabut yang masih
-             tertutup), lalu HOMESCREEN langsung tampil di atas kabut
-             itu — kabut TIDAK dibuka di sini. Game sendiri baru
-             dimulai dari tombol "Mulai" homescreen
+          /* Kartu keluar → HOMESCREEN TERUNGKAP: homescreen SUDAH
+             tampil & hidup di belakang kartu sejak gerbang loading
+             tuntas (window.__onGateDone), jadi di sini TIDAK ada
+             pemunculan ulang — fade barusan hanya menghilangkan
+             kartu & overlay-nya. Kabut TIDAK dibuka di sini. Game
+             sendiri baru dimulai dari tombol "Mulai" homescreen
              (enterGameFromHome), yang memudarkan homescreen hilang
-             dulu sampai tuntas, baru membuka kabut */
-          $("stage").classList.add("home-on");
-          showHomescreen();
+             dulu sampai tuntas, baru membuka kabut. Pengaman: bila
+             karena suatu sebab homescreen ternyata belum tampil
+             (hook gerbang tidak terpicu), tampilkan sekarang
+             supaya alur tidak buntu */
+          if ($("homeScreen").classList.contains("hidden")) {
+            $("stage").classList.add("home-on");
+            showHomescreen();
+          }
         }
         function onTutFadeEnd(e) {
           if (e.target === ov && e.propertyName === "opacity") finishTutorialFade();
