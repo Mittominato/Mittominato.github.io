@@ -5290,10 +5290,12 @@
          sampai suara SELESAI SEPENUHNYA (onended BufferSource)
          — lihat playBerhasil & ultimateSequence.
          Mode bebas tidak berubah.
-         PERAN BARU: suara ini kini CADANGAN — yang diutamakan di
-         momen yang sama adalah SUARA MANTRA per nama file (bagian
-         berikutnya); suara "berhasil" berbunyi hanya bila file
-         suara untuk mantra level itu belum ada atau gagal diputar */
+         PERAN SAAT INI (keputusan pemilik 2026-11-30): suara ini
+         adalah SATU-SATUNYA suara momen mantra selesai untuk SEMUA
+         mantra (2, 3, 4 & 6 bagian) — suara mantra per nama file
+         (bagian berikutnya) TIDAK lagi dipakai dan TIDAK lagi
+         diunduh; mekanismenya dipertahankan utuh & file-nya tetap
+         di server supaya bisa dihidupkan lagi kapan saja */
       var SFX_BERHASIL_OGG = "berhasil-v1.ogg";
       var SFX_BERHASIL_MP3 = "berhasil-v1.mp3";
       var BERHASIL_NAME = "berhasil-v1";  /* kunci buffer suara berhasil di bufs */
@@ -5303,14 +5305,14 @@
       function preloadBerhasil() { loadSfxBuf(BERHASIL_NAME, SFX_BERHASIL_OGG, SFX_BERHASIL_MP3); }
       /* Putar suara mantra lengkap & kembalikan janji yang selesai
          begitu suara SELESAI SEPENUHNYA (onended BufferSource).
-         Yang berbunyi di momen ini sekarang adalah SUARA
-         MANTRA level ini (lihat playMantraVoice sesudah bagian ini):
-         rekaman pemilik yang MENGUCAPKAN mantra itu sendiri, dari
-         file bernama sesuai mantranya. Bila file mantra itu BELUM
-         ADA atau gagal diputar, suara "berhasil" lama yang berbunyi
-         (playBerhasilFile) — persis seperti sebelumnya, jadi game
-         tidak pernah rusak selagi pemilik merekam mantra satu per
-         satu. PENGAMAN WAJIB: bila buffer gagal di-decode/diputar
+         Yang berbunyi di momen ini sekarang adalah suara
+         "berhasil" (berhasil-v1) untuk SEMUA mantra — keputusan
+         pemilik 2026-11-30: rekaman pengucapan per mantra dinilai
+         terlalu panjang jedanya & kadang sulit, jadi suara mantra
+         per nama file TIDAK lagi dicoba sama sekali di sini
+         (playMantraVoice tidak dipanggil; mekanismenya utuh di
+         bagian berikutnya untuk dihidupkan lagi bila berubah
+         pikiran). PENGAMAN WAJIB: bila buffer gagal di-decode/diputar
          atau onended tak kunjung datang (file tidak ada, browser
          memblokir), janji tetap selesai lewat timer pengaman —
          game TIDAK BOLEH macet menunggu suara, video ultimate tetap
@@ -5336,15 +5338,12 @@
              berikutnya tetap jeda mantra 15 detik karena flag-nya
              baru saja dipasang wizTalkMantraDone di atas */
           wizTalkBerhasilInterrupt();
-          /* Coba SUARA MANTRA dulu: playMantraVoice selesai true
-             bila suara mantra yang mengisi momen ini (video ultimate
-             menunggu sampai ia selesai sepenuhnya); selesai false —
-             diam-diam — bila file mantra level ini belum ada/gagal,
-             dan hanya saat itulah suara "berhasil" lama berbunyi */
-          playMantraVoice(id).then(function (mantraDipakai) {
-            if (mantraDipakai) { resolve(id === S.run); return; }
-            playBerhasilFile(id).then(resolve);
-          });
+          /* Suara "berhasil" untuk SEMUA mantra (keputusan pemilik
+             2026-11-30): langsung putar berhasil-v1 — video ultimate
+             menunggu sampai suara ini selesai sepenuhnya, persis
+             seperti sebelumnya. Suara mantra per nama file tidak
+             lagi dicoba (playMantraVoice tidak dipanggil) */
+          playBerhasilFile(id).then(resolve);
         });
       }
       /* Putar buffer "berhasil-v1" persis seperti semula: janji
@@ -5365,7 +5364,16 @@
         });
       }
       /* ---------- Suara mantra: rekaman pengucapan mantra per nama file ----------
-         Permintaan pemilik: suara "sihirnya berhasil" DIGANTI rekaman
+         STATUS: NONAKTIF (keputusan pemilik 2026-11-30) — momen
+         mantra selesai kini SELALU memakai suara "berhasil"
+         (berhasil-v1) untuk semua mantra: playBerhasil tidak lagi
+         memanggil playMantraVoice dan preloadMantraVoice tidak
+         lagi dipanggil dari setupBoss, jadi file suara mantra
+         TIDAK diunduh sama sekali. Seluruh mekanisme di bagian ini
+         SENGAJA dipertahankan utuh (dan file suaranya tidak
+         dihapus dari server) supaya bisa dihidupkan lagi kapan
+         saja cukup dengan mengembalikan dua panggilan itu.
+         Riwayat: permintaan pemilik sebelumnya: suara "sihirnya berhasil" DIGANTI rekaman
          yang MENGUCAPKAN mantra level itu sendiri. Tiap mantra punya
          file suaranya sendiri, dinamai dari mantra-nya: bagian-bagian
          mantra aktif digabung "-" lalu dibuat huruf kecil semua —
@@ -7904,8 +7912,9 @@
       /* Janji suara mantra/"berhasil" yang SUDAH mulai berbunyi lebih
          awal — tepat saat sigil ronde TERAKHIR mengecil (langkah (2)
          di slotFlightToMantra di bawah) — supaya pemain tidak menunggu
-         lama sebelum video ultimate: suara mantra cukup panjang
-         (4–5 detik), jadi ia berjalan BERSAMAAN dengan sisa urutan
+         lama sebelum video ultimate: suara "berhasil" (kini satu-
+         satunya suara momen ini untuk semua mantra) berjalan
+         BERSAMAAN dengan sisa urutan
          visual (orb meleleh → terbang → bagian terakhir menyala →
          nama mantra berkedip), dan ultimateSequence tinggal MENUNGGU
          janji ini selesai (video tetap baru diputar setelah suara
@@ -8030,12 +8039,13 @@
            cuma aktif sekali di boss lv 1" */
         surgeDoneRun = -1;
         pickMantra();
-        /* Preload file SUARA mantra level ini (file bernama sesuai
-           mantra yang baru dipilih pickMantra) supaya siap berbunyi
-           tanpa jeda saat mantra selesai; gagal diam-diam bila
-           file-nya belum ada, dan suara "berhasil" yang menjadi
-           penggantinya (lihat preloadMantraVoice) */
-        preloadMantraVoice();
+        /* File SUARA mantra per level TIDAK lagi diunduh di sini
+           (keputusan pemilik 2026-11-30): momen mantra selesai kini
+           selalu memakai suara "berhasil" (berhasil-v1) untuk semua
+           mantra, jadi preloadMantraVoice sengaja TIDAK dipanggil
+           lagi. File suara mantranya tetap ada di server dan
+           mekanismenya dipertahankan utuh — tinggal panggil lagi
+           dari sini bila ingin dihidupkan kembali */
         buildMantra();
         resetSigils();
         S.stage++;
