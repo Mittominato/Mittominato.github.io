@@ -1451,7 +1451,11 @@
       }
       .slots {
         position: relative; z-index: 1;
-        display: flex; flex-wrap: wrap; gap: min(1.28cqw, 5px);
+        /* TIDAK PERNAH melipat (nowrap): bila jumlah slot banyak, ukuran
+           tiap slot MENGECIL (variabel --slot-s, diatur fitSlots di JS)
+           sampai seluruh deretan muat SATU baris — tidak pernah turun
+           ke baris kedua atau meluber keluar kolom */
+        display: flex; flex-wrap: nowrap; gap: min(1.28cqw, 5px);
         justify-content: center; align-items: center;
         min-height: min(5.9cqw, 23px);
         padding: min(.26cqw, 1px) min(1.03cqw, 4px);
@@ -1467,19 +1471,24 @@
       .slot {
         position: relative;
         /* Diperkecil jadi 3/4 dari ukuran sebelumnya atas permintaan Harith (34px → 25.5px);
-           kini dibatasi cqw juga supaya ikut mengecil saat kolom menyempit */
-        width: min(6.54cqw, 25.5px); height: min(6.54cqw, 25.5px);
+           kini dibatasi cqw juga supaya ikut mengecil saat kolom menyempit.
+           Ukuran dasar itu menjadi nilai bawaan variabel --slot-s: fitSlots
+           (JS) menurunkan --slot-s hanya bila deretan slot tidak muat satu
+           baris, jadi slot sedikit tampil persis seperti ini */
+        width: var(--slot-s, min(6.54cqw, 25.5px)); height: var(--slot-s, min(6.54cqw, 25.5px));
         background-color: rgba(10,3,24,.55);
         border: min(.38cqw, 1.5px) solid rgba(216,196,255,.65);
         border-radius: min(1.79cqw, 7px);
         display: grid; place-items: center;
-        color: #fff; font-family: "Nunito", sans-serif; font-weight: 400; font-size: min(4.1cqw, 16px);
+        color: #fff; font-family: "Nunito", sans-serif; font-weight: 400; font-size: calc(var(--slot-s, min(6.54cqw, 25.5px)) * .627);
         transition: transform .15s ease, background-color .2s ease, border-color .2s ease;
       }
       /* Tanda "?" PUTIH SOLID opasitas penuh, TANPA blur, dengan bayangan
          gelap tebal di belakang hurufnya — terbaca jelas di atas awan/kastil */
       .slot .q {
-        font-size: min(4.1cqw, 16px); line-height: 1;
+        /* Ikut ukuran slot: 16px pada slot dasar 25.5px (rasio .627),
+           mengecil proporsional saat --slot-s diturunkan fitSlots */
+        font-size: calc(var(--slot-s, min(6.54cqw, 25.5px)) * .627); line-height: 1;
         color: #fff;
         opacity: 1;
         text-shadow: 0 min(.26cqw, 1px) min(.77cqw, 3px) rgba(0,0,0,.9), 0 0 min(2.05cqw, 8px) rgba(0,0,0,.55);
@@ -1489,7 +1498,8 @@
          Ukuran permata ikut 3/4 (32px → 24px) dan radius glow DIPERENDEK jadi setengah
          dari sebelumnya atas permintaan Harith */
       .slot .slot-img {
-        width: min(6.15cqw, 24px); height: min(6.15cqw, 24px); object-fit: contain; display: none;
+        /* Ikut ukuran slot: 24px pada slot dasar 25.5px (rasio .941) */
+        width: calc(var(--slot-s, min(6.54cqw, 25.5px)) * .941); height: calc(var(--slot-s, min(6.54cqw, 25.5px)) * .941); object-fit: contain; display: none;
         position: relative; z-index: 1;
         filter: drop-shadow(0 0 min(.51cqw, 2px) color-mix(in srgb, var(--c) 85%, transparent))
           drop-shadow(0 0 min(1.54cqw, 6px) color-mix(in srgb, var(--c) 55%, transparent))
@@ -2229,7 +2239,13 @@
       }
       .mantra-words {
         display: flex; align-items: baseline; justify-content: center;
-        flex-wrap: wrap; gap: min(.26cqw, 1px) min(1.79cqw, 7px);
+        /* TIDAK PERNAH melipat (nowrap): mantra yang panjang justru
+           MENGECILKAN ukuran fontnya sampai muat satu baris — diatur
+           fitMantraWords di JS yang menurunkan font-size inline.
+           max-width 100% membatasi lebarnya ke kolom mantra supaya
+           kelebihan lebarnya bisa diukur JS (scrollWidth) */
+        flex-wrap: nowrap; max-width: 100%;
+        gap: min(.26cqw, 1px) min(1.79cqw, 7px);
         font-family: "Baloo 2", sans-serif; font-weight: 400;
         font-size: clamp(min(4.36cqw, 17px), 5.4vw, min(6.15cqw, 24px)); line-height: 1.12;
         /* Satuan cqw (persen lebar kolom) menimpa baris vw di atas: pada
@@ -2684,8 +2700,8 @@
         .cluster { width: min(60vw, 30dvh, min(76.92cqw, 300px)); }
         .prompt { font-size: min(4.1cqw, 16px); padding: min(.51cqw, 2px) min(1.03cqw, 4px); }
         .prompt-frame { margin-top: min(1.54cqw, 6px); width: min(94%, min(133.33cqw, 520px)); min-height: min(9.23cqw, 36px); }
-        .slot { width: min(5.77cqw, 22.5px); height: min(5.77cqw, 22.5px); }
-        .slot .slot-img { width: min(5.38cqw, 21px); height: min(5.38cqw, 21px); }
+        .slot { width: var(--slot-s, min(5.77cqw, 22.5px)); height: var(--slot-s, min(5.77cqw, 22.5px)); }
+        .slot .slot-img { width: calc(var(--slot-s, min(5.77cqw, 22.5px)) * .933); height: calc(var(--slot-s, min(5.77cqw, 22.5px)) * .933); }
         .slots { min-height: min(5.38cqw, 21px); }
         .mantra { gap: min(.51cqw, 2px); padding-top: 0; }
         .mantra-words { font-size: min(4.1cqw, 16px); }
@@ -6436,6 +6452,28 @@
       }
 
       /* ---------- Tampilan mantra (mode cerita) ---------- */
+      /* Mengecilkan ukuran kata mantra mengikuti PANJANG mantra: ukuran
+         dasar dari CSS dipakai selama seluruh mantra muat SATU baris;
+         bila tidak muat (mantra 4 & 6 bagian, misalnya "PIM – PIM – POM –
+         POM – POW – POW"), font-size inline diturunkan bertahap sampai
+         muat — mantra TIDAK PERNAH melipat ke baris kedua. Mantra pendek
+         (2–3 bagian) tidak berubah sama sekali karena lebarnya tidak
+         pernah menyentuh batas baris, jadi font-size inline dikosongkan
+         dan ukuran CSS yang berlaku */
+      function fitMantraWords() {
+        var w = $("mantraWords");
+        if (!w || !w.children.length) return;
+        w.style.fontSize = "";
+        if (!w.clientWidth) return;
+        var size = parseFloat(getComputedStyle(w).fontSize) || 0;
+        if (!size) return;
+        var floor = Math.max(8, size * .45);
+        var guard = 0;
+        while (w.scrollWidth > w.clientWidth + 1 && size > floor && guard++ < 60) {
+          size = Math.max(floor, size * .94);
+          w.style.fontSize = size + "px";
+        }
+      }
       /* Membangun ulang baris kata mantra untuk boss saat ini: satu span per
          bagian dipisah tanda hubung. Di luar mode cerita (mode bebas)
          tampilannya disembunyikan dan tidak memakan ruang */
@@ -6464,6 +6502,9 @@
           w.appendChild(s);
         });
         drawMantra(-1);
+        /* Pas-kan ukuran kata mantra dengan panjangnya: mantra panjang
+           mengecil sampai tetap SATU baris (lihat fitMantraWords) */
+        fitMantraWords();
         /* Elemen mantra adalah anak flex panggung: tampil/sembunyinya
            MENGUBAH tinggi arena (arena menyusut sebesar blok mantra).
            Offset "bottom" sprite dihitung layoutSprites dari geometri
@@ -6500,7 +6541,7 @@
            ulang, jadi tidak ada kedipan. Inilah yang membuat slot "?"
            yang dirender sejak muat awal menyambung mulus ke ronde
            pertama tanpa lompatan "ceklek" */
-        if (slotsEl.children.length === n) { slotReset(); return; }
+        if (slotsEl.children.length === n) { slotReset(); fitSlots(); return; }
         slotsEl.innerHTML = "";
         /* Percikan sihir di sekeliling permata slot terisi — posisi & ritme sama seperti
            percikan sigil di langit, ukurannya menyesuaikan slot.
@@ -6528,11 +6569,61 @@
             sp.style.left = p.l; sp.style.top = p.t;
             /* Ukuran kilau dalam min(cqw, px): ikut mengecil mengikuti kolom */
             sp.style.fontSize = "min(" + (p.s / 3.9).toFixed(2) + "cqw, " + p.s + "px)";
+            /* Ukuran dasar percikan disimpan: fitSlots mengecilkannya
+               sebanding bila deretan slot diperkecil */
+            sp.setAttribute("data-s", String(p.s));
             sp.style.animationDelay = p.d;
             d.appendChild(sp);
           });
           slotsEl.appendChild(d);
         }
+        fitSlots();
+      }
+      /* Mengecilkan slot mengikuti JUMLAH slot: ukuran dasar yang sedang
+         berlaku (dari CSS, termasuk media query layar pendek) dipakai
+         selama total lebar deretan muat; bila tidak muat — misalnya 9,
+         10, sampai 15 slot di level 5 — variabel --slot-s diturunkan
+         sampai seluruh deretan muat dalam SATU baris tanpa meluber
+         keluar kolom. Tanda "?"/"✦" (.q), permata (.slot-img) dihitung
+         CSS dari --slot-s dan percikan (.slot-spk) diskalakan di sini
+         dengan faktor yang sama, jadi semuanya mengecil proporsional.
+         Slot sedikit (3–5) tidak berubah sama sekali karena --slot-s
+         tidak dipasang dan percikan dikembalikan ke ukuran dasarnya */
+      function fitSlots() {
+        var n = slotsEl.children.length;
+        if (!n) return;
+        slotsEl.style.removeProperty("--slot-s");
+        var base = slotsEl.children[0].offsetWidth;
+        if (!base) return;
+        var cs = getComputedStyle(slotsEl);
+        /* Jarak antar slot diukur dari posisi nyata dua slot pertama
+           (tahan terhadap perbedaan laporan columnGap antar browser) */
+        var gap = n > 1
+          ? Math.max(0, slotsEl.children[1].offsetLeft - slotsEl.children[0].offsetLeft - base)
+          : (parseFloat(cs.columnGap) || 0);
+        var avail = slotsEl.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+        var size = (avail - (n - 1) * gap) / n;
+        var f = 1;
+        if (size < base) {
+          size = Math.max(9, Math.floor(size * 100) / 100);
+          slotsEl.style.setProperty("--slot-s", size + "px");
+          f = size / base;
+        }
+        Array.prototype.forEach.call(slotsEl.querySelectorAll(".slot-spk"), function (sp) {
+          var s0 = parseFloat(sp.getAttribute("data-s")) || 8;
+          sp.style.fontSize = f < 1
+            ? Math.max(4, Math.round(s0 * f * 10) / 10) + "px"
+            : "min(" + (s0 / 3.9).toFixed(2) + "cqw, " + s0 + "px)";
+        });
+      }
+      /* Lebar kolom berubah (resize jendela Discord / rotasi layar):
+         pas-kan ulang mantra & slot terhadap lebar kolom yang baru */
+      window.addEventListener("resize", function () { fitMantraWords(); fitSlots(); });
+      /* Font Baloo 2 (kata mantra) datang belakangan lewat stylesheet:
+         ukur ulang mantra sesudah font aslinya siap, supaya lebar teks
+         yang diukur fitMantraWords adalah lebar finalnya */
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { fitMantraWords(); });
       }
       /* LOGIKA SLOT DIBALIK (permintaan pemilik): selama pemutaran
          urutan hafalan, SEMUA slot MENYALA kuning (kelas .seen) DULU
