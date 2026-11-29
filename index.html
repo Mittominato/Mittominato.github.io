@@ -7909,22 +7909,15 @@
           };
         });
       }
-      /* Janji suara mantra/"berhasil" yang SUDAH mulai berbunyi lebih
-         awal — tepat saat sigil ronde TERAKHIR mengecil (langkah (2)
-         di slotFlightToMantra di bawah) — supaya pemain tidak menunggu
-         lama sebelum video ultimate: suara "berhasil" (kini satu-
-         satunya suara momen ini untuk semua mantra) berjalan
-         BERSAMAAN dengan sisa urutan
-         visual (orb meleleh → terbang → bagian terakhir menyala →
-         nama mantra berkedip), dan ultimateSequence tinggal MENUNGGU
-         janji ini selesai (video tetap baru diputar setelah suara
-         benar-benar selesai — pola ended + timer pengaman yang sama
-         di playBerhasil). Berbentuk { run, promise } supaya janji
-         dari run lama tidak pernah dipakai run baru; null bila suara
-         belum dimulai lebih awal (ronde bukan terakhir, mode gerak
-         dikurangi, atau mute — jalur-jalur itu tetap memanggil
-         playBerhasil seperti semula dari ultimateSequence) */
-      var earlyMantraSound = null;
+      /* Suara "berhasil" TIDAK lagi dimulai lebih awal di sini
+         (keputusan pemilik 2026-11-30): dulu ia dicuri start tepat
+         saat sigil ronde terakhir mengecil (jalur earlyMantraSound)
+         karena suara mantra per-mantra panjang. Kini suaranya sudah
+         pendek ("sihirnya berhasil"), jadi ia baru diputar saat
+         mantra BENAR-BENAR menyala — sesudah orb terakhir terbang
+         masuk dan bagian mantra terakhir menyala — yaitu dari
+         ultimateSequence lewat playBerhasil seperti semula. Video
+         ultimate tetap menunggu suara itu selesai sepenuhnya */
       async function slotFlightToMantra(id) {
         var filled = [];
         Array.prototype.forEach.call(slotsEl.children, function (d, k) {
@@ -7957,31 +7950,21 @@
            Mengecilnya kini lebih gesit (.24s, kurva cepat di awal), jadi
            tunggunya pun dipersingkat (320ms → 250ms) */
         filled.forEach(function (k) { slotsEl.children[k].classList.add("fly-shrink"); });
-        /* SUARA MANTRA MULAI TEPAT DI SINI — saat sigil mengecil —
-           tapi HANYA pada ronde TERAKHIR (ronde ini menyalakan bagian
-           mantra terakhir: S.mantraLit + 1 mencapai jumlah bagian),
-           dan hanya bila tidak mute. playBerhasil TIDAK ditunggu di
-           sini: janjinya disimpan di earlyMantraSound dan sisa urutan
-           visual di bawah berjalan seperti biasa SELAGI suara
-           berbunyi; ultimateSequence menunggu janji itu selesai
-           sebelum memutar video. Karena playBerhasil yang dipanggil,
-           aturan bicaranya ikut mulai dari momen ini juga:
-           wizTalkMantraDone (jeda bicara 15 detik) dan
-           wizTalkBerhasilInterrupt (bicara acak yang sedang berbunyi
-           dihentikan paksa) sama-sama dipasang playBerhasil di awal
-           pemanggilannya. Ronde-ronde sebelumnya tidak memicu apa
-           pun di sini — tidak ada suara mantra sebelum mantra lengkap */
-        if (!S.muted && S.mantraLit + 1 >= mantraParts().length) {
-          earlyMantraSound = { run: id, promise: playBerhasil(id) };
-          /* EFEK SURGE PERMATA TIDAK lagi dipicu di titik ini: suara
-             mantra memang mulai di baris di atas (tetap lebih awal,
-             seperti sebelumnya), tapi surge-nya SENGAJA ditunda —
-             ia baru dipicu oleh alur ronde sesudah penerbangan orb
-             di bawah ini TUNTAS dan bagian mantra terakhir menyala
-             (lihat fireGemSurgeOnce sesudah drawMantra di pemanggil
-             fungsi ini). Suara, janji earlyMantraSound, dan timing
-             video ultimate tidak berubah sama sekali */
-        }
+        /* SUARA "BERHASIL" TIDAK LAGI DIMULAI DI SINI (keputusan
+           pemilik 2026-11-30): dulu, pada ronde TERAKHIR saja, suara
+           mulai dicuri start tepat saat sigil mengecil (janji disimpan
+           di earlyMantraSound) karena suara mantra per-mantra panjang.
+           Kini suaranya pendek, jadi titik ini sengaja TIDAK memicu
+           suara apa pun: suara "berhasil" baru diputar oleh
+           ultimateSequence (playBerhasil) sesudah penerbangan orb di
+           bawah ini TUNTAS dan bagian mantra terakhir menyala —
+           aturan bicaranya (wizTalkMantraDone & wizTalkBerhasilInterrupt)
+           ikut mulai dari momen itu juga, karena keduanya dipasang
+           playBerhasil di awal pemanggilannya. EFEK SURGE PERMATA juga
+           tetap tidak dipicu di sini: ia dipicu oleh alur ronde sesudah
+           penerbangan orb tuntas dan bagian mantra terakhir menyala
+           (lihat fireGemSurgeOnce sesudah drawMantra di pemanggil
+           fungsi ini) */
         if (!(await sleep(250, id))) { window.__slotFlightBusy = false; return false; }
         /* (3) MELEBUR JADI CAHAYA: mengecilnya DITERUSKAN (.fly-melt) —
            gambar permata memudar & menyusut habis, sinar & percikannya
@@ -8262,8 +8245,9 @@
              Bila itu bagian TERAKHIR, surge jalan sekarang — menyala
              terus (ramp lembut → menguat → bertahan kuat) sampai video
              ultimate mulai diputar, murni visual (lihat gemSurgeFx) —
-             TIDAK lagi serentak dengan suara mantra yang sudah mulai
-             lebih awal saat slot mengecil. Sekali per mantra saja
+             serentak dengan suara "berhasil" yang kini juga baru mulai
+             di momen ini (dari ultimateSequence, tepat sesudah ini).
+             Sekali per mantra saja
              (penjaga di fireGemSurgeOnce); syarat tidak mute sama
              seperti pemicu lamanya. Ronde bukan terakhir tidak memicu
              apa pun di sini */
@@ -8316,12 +8300,14 @@
         nextRound(id);
       }
       /* ---------- ULTIMATE (mode cerita): mantra lengkap → video → K.O. ----------
-         Urutannya: suara mantra/"berhasil" SUDAH mulai berbunyi lebih
-         awal (tepat saat sigil ronde terakhir mengecil, lihat
-         slotFlightToMantra) dan nama mantra lengkap berkilat sesaat
-         selagi suara itu berbunyi — video ultimate MENUNGGU sampai
-         suara selesai sepenuhnya (janji playBerhasil yang sama, dengan
-         timer pengaman supaya game tidak macet) — lalu overlay video
+         Urutannya: fungsi ini dipanggil TEPAT sesudah bagian mantra
+         terakhir menyala, dan suara "berhasil" BARU mulai berbunyi di
+         sini (tidak lagi dicuri start saat sigil ronde terakhir
+         mengecil — keputusan pemilik 2026-11-30, karena suaranya kini
+         pendek) selagi nama mantra lengkap berkilat sesaat — video
+         ultimate MENUNGGU sampai suara selesai sepenuhnya (janji
+         playBerhasil, dengan timer pengaman supaya game tidak macet)
+         — lalu overlay video
          ultimate tampil fullscreen; begitu video selesai atau dilewati,
          SEMUA sigil yang terkumpul dari semua ronde meluncur ke boss
          BERGELOMBANG dalam beberapa tahap (jumlah tahap = jumlah
@@ -8335,37 +8321,24 @@
         sfxLevel();
         var box = $("mantra");
         box.classList.add("complete");
-        /* Nama mantra berkedip (.complete) SAMBIL suara mantra/
-           "berhasil" berbunyi; video ultimate baru diputar SETELAH
-           suara itu selesai sepenuhnya (playBerhasil menunggu event
-           ended, dengan timer pengaman supaya game tidak macet bila
-           suara gagal berbunyi). Suaranya sendiri biasanya SUDAH
-           mulai berbunyi lebih awal — tepat saat sigil ronde terakhir
-           mengecil di slotFlightToMantra — jadi yang ditunggu di sini
-           adalah janji yang sama itu (earlyMantraSound): sisa
-           visualnya (orb meleleh → terbang → bagian terakhir menyala
-           → kedip ini) sudah berjalan selagi suara berbunyi, dan
-           tunggu sebelum video tinggal sisa durasi suaranya saja.
-           Bila janji awal itu tidak ada (mute, mode gerak dikurangi,
-           atau run berbeda), playBerhasil dipanggil seperti semula */
+        /* Suara "berhasil" BARU mulai berbunyi TEPAT DI SINI — fungsi
+           ini dipanggil sesaat sesudah bagian mantra terakhir menyala
+           (drawMantra di alur ronde), jadi suara terdengar tepat saat
+           mantra benar-benar menyala, BUKAN lagi dicuri start saat
+           sigil ronde terakhir mengecil seperti dulu. Nama mantra
+           berkedip (.complete) SAMBIL suara itu berbunyi; video
+           ultimate baru diputar SETELAH suara selesai sepenuhnya
+           (playBerhasil menunggu event ended, dengan timer pengaman
+           supaya game tidak macet bila suara gagal berbunyi). Efek
+           surge permata di sini HANYA cadangan: pemicu utamanya sudah
+           jalan lebih dulu di alur ronde, tepat saat sigil terakhir
+           selesai masuk & bagian mantra terakhir menyala —
+           fireGemSurgeOnce menolak panggilan ini bila pemicu utama
+           itu sudah jalan, jadi surge tetap sekali per mantra dan
+           jalur ini hanya terpakai bila pemicu utama tidak jalan */
         var berhasilOk;
-        if (earlyMantraSound && earlyMantraSound.run === id) {
-          berhasilOk = await earlyMantraSound.promise;
-          earlyMantraSound = null;
-        } else {
-          earlyMantraSound = null;
-          /* Jalur cadangan: suara mantra baru mulai dari playBerhasil
-             di bawah (janji awal tidak ada — mode gerak dikurangi /
-             run berbeda). Efek surge permata di sini HANYA cadangan:
-             pemicu utamanya sudah jalan lebih dulu di alur ronde,
-             tepat saat sigil terakhir selesai masuk & bagian mantra
-             terakhir menyala — fireGemSurgeOnce menolak panggilan ini
-             bila pemicu utama itu sudah jalan, jadi surge tetap
-             sekali per mantra dan jalur ini hanya terpakai bila
-             pemicu utama tidak jalan */
-          if (!S.muted) fireGemSurgeOnce(id);
-          berhasilOk = await playBerhasil(id);
-        }
+        if (!S.muted) fireGemSurgeOnce(id);
+        berhasilOk = await playBerhasil(id);
         if (!berhasilOk) { box.classList.remove("complete"); return; }
         box.classList.remove("complete");
         await playUltimate(id);
