@@ -1456,29 +1456,33 @@
         min-height: min(5.9cqw, 23px);
         padding: min(.26cqw, 1px) min(1.03cqw, 4px);
       }
-      /* Slot TANPA wadah apa pun — kosong maupun terisi: tidak ada kotak, border,
-         lingkaran, atau latar. Slot kosong hanya menampilkan tanda tanya buram & pudar
-         yang melayang langsung di atas latar. Slot terisi tampil seperti sigil di
-         langit: permata segi berfaset mengikuti bentuk permatanya (bukan bulat/disk),
-         dikelilingi glow lembut yang mengikuti siluet permata + lapisan sinar berputar
-         + percikan sihir berkelip */
+      /* Slot kini memakai KOTAK samar supaya tanda "?" / "✦" terbaca jelas di
+         atas latar arena yang ramai (perbaikan kontras atas permintaan Harith):
+         latar gelap semi-solid + garis tepi terang, ukuran luar TIDAK berubah
+         (box-sizing: border-box global menelan ketebalan border). Slot terisi
+         melepas kotaknya lagi (lihat .slot.filled) dan tampil seperti sigil di
+         langit: permata segi berfaset mengikuti bentuk permatanya (bukan
+         bulat/disk), dikelilingi glow lembut yang mengikuti siluet permata +
+         lapisan sinar berputar + percikan sihir berkelip */
       .slot {
         position: relative;
         /* Diperkecil jadi 3/4 dari ukuran sebelumnya atas permintaan Harith (34px → 25.5px);
            kini dibatasi cqw juga supaya ikut mengecil saat kolom menyempit */
         width: min(6.54cqw, 25.5px); height: min(6.54cqw, 25.5px);
-        background: transparent;
-        border: none;
+        background-color: rgba(10,3,24,.55);
+        border: min(.38cqw, 1.5px) solid rgba(216,196,255,.65);
+        border-radius: min(1.79cqw, 7px);
         display: grid; place-items: center;
-        color: #5b4390; font-family: "Nunito", sans-serif; font-weight: 400; font-size: min(4.1cqw, 16px);
-        transition: transform .15s ease;
+        color: #fff; font-family: "Nunito", sans-serif; font-weight: 400; font-size: min(4.1cqw, 16px);
+        transition: transform .15s ease, background-color .2s ease, border-color .2s ease;
       }
+      /* Tanda "?" PUTIH SOLID opasitas penuh, TANPA blur, dengan bayangan
+         gelap tebal di belakang hurufnya — terbaca jelas di atas awan/kastil */
       .slot .q {
         font-size: min(4.1cqw, 16px); line-height: 1;
-        color: rgba(203,178,255,.52);
-        opacity: .55;
-        filter: blur(min(.28cqw, 1.1px));
-        text-shadow: 0 0 min(3.08cqw, 12px) rgba(167,120,255,.6);
+        color: #fff;
+        opacity: 1;
+        text-shadow: 0 min(.26cqw, 1px) min(.77cqw, 3px) rgba(0,0,0,.9), 0 0 min(2.05cqw, 8px) rgba(0,0,0,.55);
       }
       /* Permata slot: gambar sigil berbentuk segi permata (sigil-*.webp, transparan),
          BUKAN cakram bulat. Glow berlapis mengikuti siluet segi permatanya lewat drop-shadow.
@@ -1514,14 +1518,19 @@
         display: none;
       }
       .slot .slot-spk.w { color: #fff; }
-      .slot.seen { color: var(--gold); }
-      .slot.seen .q { color: var(--gold); opacity: .9; filter: blur(min(.08cqw, .3px)); text-shadow: 0 0 min(2.56cqw, 10px) rgba(255,201,77,.85); }
-      .slot.filled { color: var(--c); transform: scale(1.08); }
+      /* Keadaan SUDAH TERLIHAT (fase demo): kotak bertepi EMAS terang dengan
+         latar sedikit lebih gelap, tanda "✦" emas SOLID opasitas penuh tanpa
+         blur + bayangan gelap tebal — tetap jelas bedanya dari slot "?" putih */
+      .slot.seen { color: var(--gold); border-color: rgba(255,201,77,.95); background-color: rgba(10,3,24,.62); }
+      .slot.seen .q { color: var(--gold); opacity: 1; text-shadow: 0 min(.26cqw, 1px) min(.77cqw, 3px) rgba(0,0,0,.9), 0 0 min(2.56cqw, 10px) rgba(255,201,77,.85); }
+      /* Keadaan TERISI: kotak dilepas (latar & tepi transparan) supaya permata
+         tampil persis seperti sebelumnya, melayang dengan sinar & percikannya */
+      .slot.filled { color: var(--c); transform: scale(1.08); background-color: transparent; border-color: transparent; }
       .slot.filled .slot-img { display: block; }
       .slot.filled .slot-rays, .slot.filled .slot-spk { display: block; }
       .slot.filled .q { display: none; }
       .slot.wrong { animation: shake .35s ease; }
-      .slot.wrong .q { color: #ff8fa3; opacity: .95; filter: blur(min(.08cqw, .3px)); text-shadow: 0 0 min(2.56cqw, 10px) rgba(255,84,112,.9); }
+      .slot.wrong .q { color: #ff8fa3; opacity: 1; text-shadow: 0 min(.26cqw, 1px) min(.77cqw, 3px) rgba(0,0,0,.9), 0 0 min(2.56cqw, 10px) rgba(255,84,112,.9); }
       /* Salah tekan: slot RETAK lalu PECAH (permintaan Harith). Lapisan
          retakan = SVG garis-garis patah yang MENGGAMBAR DIRI menyebar dari
          tengah permukaan slot (stroke-dashoffset saja — tanpa layout),
@@ -2194,8 +2203,9 @@
          Duduk di ruang kosong antara arena (karakter) dan baris slot/tombol
          permata, mengikuti mockup yang disetujui Harith: label kecil "MANTRA"
          (Nunito) di atas, bagian-bagian mantra sebaris (Baloo 2) di tengah —
-         bagian yang sudah aktif menyala emas dengan glow, yang belum redup
-         abu-ungu — dan bar progres tipis di bawahnya. Elemen ini anak flex
+         bagian yang sudah aktif menyala emas solid dengan glow, yang belum
+         PUTIH solid (perbaikan kontras: dulu abu-ungu redup, sulit dibaca di
+         atas latar ramai) — dan bar progres tipis di bawahnya. Elemen ini anak flex
          panggung biasa (bukan overlay), jadi tidak menutupi HUD, slot, atau
          tombol; arena menyusut sedikit karenanya. Di mode bebas elemen ini
          disembunyikan (atribut hidden) dan tidak memakan ruang sama sekali */
@@ -2212,8 +2222,10 @@
         font-family: "Nunito", sans-serif; font-weight: 400;
         font-size: min(2.56cqw, 10px); letter-spacing: .34em; text-indent: .34em;
         text-transform: uppercase;
-        color: var(--muted);
-        text-shadow: 0 min(.26cqw, 1px) min(1.54cqw, 6px) rgba(0,0,0,.85);
+        /* PUTIH SOLID opasitas penuh (dulu --muted abu-ungu redup) + bayangan
+           gelap tebal: label "MANTRA" terbaca jelas di atas awan/kastil */
+        color: #fff;
+        text-shadow: 0 min(.26cqw, 1px) min(1.03cqw, 4px) rgba(0,0,0,.95), 0 0 min(2.56cqw, 10px) rgba(0,0,0,.6);
       }
       .mantra-words {
         display: flex; align-items: baseline; justify-content: center;
@@ -2227,8 +2239,12 @@
       }
       .mantra-part {
         position: relative;
-        color: #6f5b96;
-        text-shadow: 0 min(.26cqw, 1px) min(1.28cqw, 5px) rgba(0,0,0,.7);
+        /* Kata yang BELUM menyala kini PUTIH SOLID (dulu #6f5b96 abu-ungu
+           redup yang tenggelam di latar ramai) dengan bayangan gelap tebal
+           berlapis di belakang hurufnya; yang sudah menyala tetap EMAS
+           solid lewat .mantra-part.on + lapisan glow ::after di bawah */
+        color: #fff;
+        text-shadow: 0 min(.26cqw, 1px) min(1.03cqw, 4px) rgba(0,0,0,.95), 0 0 min(3.08cqw, 12px) rgba(0,0,0,.55);
         transition: color .35s ease;
       }
       /* Lapisan MENYALA: salinan kata yang sama persis (isinya dari
@@ -2249,7 +2265,7 @@
       }
       .mantra-part.on { color: #ffd94a; }
       .mantra-part.on::after { opacity: 1; }
-      .mantra-sep { color: #57467c; font-size: .78em; }
+      .mantra-sep { color: #fff; font-size: .78em; }
       /* Bagian yang BARU menyala: denyut membesar sekali (transform saja,
          jalan di kompositor) tepat saat ronde selesai */
       .mantra-part.just-lit { animation: mantraPop .55s cubic-bezier(.2,1.6,.4,1); }
