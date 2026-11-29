@@ -116,9 +116,19 @@
          game (arena, HUD, semua overlay & pop-up) adalah anak panggung
          yang diposisikan relatif terhadap panggung, jadi semuanya ikut
          terkurung di dalam kolom. Bayangan lembut di tepi kiri-kanan
-         memisahkan kolom dari blur di belakangnya */
+         memisahkan kolom dari blur di belakangnya.
+         Panggung juga CONTAINER (container-type: inline-size): ukuran
+         HUD & tampilan mantra di bawah memakai satuan cqw (persen LEBAR
+         KOLOM) yang dibatasi nilai px lamanya lewat min() — dikalibrasi
+         supaya pada kolom 390px (HP) hasilnya PERSIS sama seperti
+         sebelumnya, pada kolom yang lebih lebar berhenti di nilai px
+         lama (desktop tidak berubah), dan pada kolom sempit (jendela
+         Discord kecil, kolom ±280–340px) semuanya ikut mengecil
+         proporsional sehingga tidak ada lagi nama/hati/bar/tombol yang
+         bertumpuk atau teks mantra yang terpotong */
       .stage {
         --pad-x: clamp(10px, 3vw, 28px);
+        container-type: inline-size;
         width: var(--col-w);
         margin-inline: auto;
         height: 100dvh;
@@ -202,7 +212,7 @@
         flex-direction: row;
         align-items: flex-start;
         justify-content: space-between;
-        gap: 10px;
+        gap: min(2.56cqw, 10px);
         flex: none;
       }
       /* Banner HUD atas DIBATALKAN atas permintaan Harith: tidak ada panel
@@ -210,12 +220,12 @@
          kembali seperti sebelumnya, hanya foto bulat + nama + hati di kiri dan
          nama boss + bar HP setengah + lvl. di kanan, melayang langsung di atas
          latar tanpa panel apa pun di belakangnya */
-      .hud-side { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+      .hud-side { display: flex; align-items: flex-start; gap: min(2.31cqw, 9px); min-width: 0; }
       /* Sisi pemain jadi KOLOM: baris profil (foto + nama + hati) di atas,
          tombol icon leaderboard di bawahnya — sejajar kiri dengan foto profil.
          Baris profilnya sendiri tetap flex baris seperti sebelumnya */
       .player-side { flex-direction: column; gap: var(--hud-gap); }
-      .player-top { display: flex; align-items: flex-start; gap: 9px; min-width: 0; height: 56px; }
+      .player-top { display: flex; align-items: flex-start; gap: min(2.31cqw, 9px); min-width: 0; height: min(14.36cqw, 56px); }
       /* Sisi boss jadi KOLOM juga: baris profil boss (.boss-top) di atas,
          lalu SATU BARIS tombol Jeda & Suara (.boss-btn-row) di bawahnya
          rata kanan. Tinggi .boss-top DISAMAKAN dengan .player-top
@@ -223,7 +233,7 @@
          jadi tepi atas baris Jeda & Suara SEJAJAR TEPAT dengan tepi
          atas tombol leaderboard di kolom kiri */
       .boss-side { flex-direction: column; align-items: flex-end; gap: var(--hud-gap); }
-      .boss-top { display: flex; align-items: flex-start; gap: 9px; min-width: 0; height: 56px; }
+      .boss-top { display: flex; align-items: flex-start; gap: min(2.31cqw, 9px); min-width: 0; height: min(14.36cqw, 56px); }
       /* Tombol leaderboard: HANYA icon gambar (file WebP medali piala emas +
          mahkota + kucing oren), bulat sebesar --hud-btn (persen lebar
          kolom, bukan px tetap), tanpa teks/border/latar CSS —
@@ -416,16 +426,17 @@
         .lb-pod .uname { font-size: 13px; }
         .lb-row .score { font-size: 14px; padding: 4px 9px 2px; }
       }
-      .hud-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+      .hud-meta { display: flex; flex-direction: column; gap: min(1.03cqw, 4px); min-width: 0; }
       /* Kolom boss lebarnya mengikuti isi (nama boss) supaya nama tampil utuh
-         tanpa terpotong; lebar maksimumnya dibatasi vw agar tidak menabrak sisi pemain */
-      .hud-meta.boss-meta { width: auto; max-width: 54vw; }
+         tanpa terpotong; lebar maksimumnya dibatasi cqw (persen lebar KOLOM,
+         bukan vw lagi) agar tidak menabrak sisi pemain saat kolom mengecil */
+      .hud-meta.boss-meta { width: auto; max-width: 54cqw; }
       /* Foto profil bulat: TANPA shadow/drop-shadow sama sekali atas permintaan
          Harith — hanya border CSS lembut. Penyihir: ungu lembut senada warna
          penyihirnya. Boss: warna soft yang berganti tiap boss (warna awal di
          .cat-face di bawah, lalu JS menggantinya per boss lewat borderColor) */
       .avatar {
-        width: 46px; height: 46px; flex: none;
+        width: min(11.79cqw, 46px); height: min(11.79cqw, 46px); flex: none;
         border-radius: 50%;
         border: 2.5px solid #c9a7f5;
         background: #150829;
@@ -444,12 +455,12 @@
       .avatar.wiz-face.discord-face img { object-position: 50% 50%; transform: none; }
       .hud-name {
         /* Nama pemain: Nunito light 300 italic 16px atas permintaan Harith */
-        font-family: "Nunito", sans-serif; font-weight: 300; font-style: italic; font-size: 16px; line-height: 1.15;
-        color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 36vw;
+        font-family: "Nunito", sans-serif; font-weight: 300; font-style: italic; font-size: min(4.1cqw, 16px); line-height: 1.15;
+        color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 36cqw;
         text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 14px rgba(0,0,0,.5);
       }
       .bar {
-        height: 9px; border-radius: 99px; width: 100%;
+        height: min(2.31cqw, 9px); border-radius: 99px; width: 100%;
         background: rgba(10,3,24,.55);
         overflow: hidden;
         margin-top: 2px;
@@ -458,16 +469,16 @@
       /* Bar HP boss: panjang visualnya SETENGAH dari sebelumnya (dulu selebar
          kolom min(38vw, 180px)) dan duduk di sisi KANAN kolom boss — di bawah
          nama boss, dempet ke foto boss */
-      .boss-meta .bar { width: min(19vw, 90px); align-self: flex-end; }
+      .boss-meta .bar { width: min(19cqw, 90px); align-self: flex-end; }
       .bar > i { display: block; height: 100%; border-radius: 99px; transition: width .45s ease; }
       .bar .hp-fill { background: linear-gradient(90deg, #ff4757, #ff7a5c); width: 100%; }
-      .hearts { display: flex; gap: 3px; flex: none; position: relative; }
+      .hearts { display: flex; gap: min(.77cqw, 3px); flex: none; position: relative; }
       /* Hati penuh: glow merah lembut supaya terlihat menyala (warna pekatnya
          ada di simbol #i-heart). Hati kosong (.heart-off) menimpa filter ini
          dengan grayscale, jadi tetap redup tanpa glow seperti sebelumnya.
          transform-box/origin: supaya hati bisa membesar dari tengahnya
          sendiri saat animasi ledakan hati (heartExplode) berjalan */
-      .hearts svg { width: 23px; height: 23px; filter: drop-shadow(0 0 5px rgba(255,20,55,.85)) drop-shadow(0 0 2px rgba(255,80,110,.9)); transform-box: fill-box; transform-origin: center; }
+      .hearts svg { width: min(5.9cqw, 23px); height: min(5.9cqw, 23px); filter: drop-shadow(0 0 5px rgba(255,20,55,.85)) drop-shadow(0 0 2px rgba(255,80,110,.9)); transform-box: fill-box; transform-origin: center; }
       .hearts .heart-off { opacity: .28; filter: grayscale(1); }
       /* Hati yang BARU SAJA hilang sedang MELEDAK (heartExplode): selama
          ledakan berjalan hati itu tampil PENUH lagi (merah pekat + glow,
@@ -489,7 +500,7 @@
            di bawahnya), bukan di ujung jauh kolom */
         display: block; align-self: flex-end; text-align: right; max-width: 100%;
         /* Nama boss: Nunito light 300 italic 16px atas permintaan Harith */
-        font-family: "Nunito", sans-serif; font-weight: 300; font-style: italic; font-size: 16px; line-height: 1.15;
+        font-family: "Nunito", sans-serif; font-weight: 300; font-style: italic; font-size: min(4.1cqw, 16px); line-height: 1.15;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 14px rgba(0,0,0,.5);
       }
@@ -498,7 +509,7 @@
         align-self: flex-end;
         /* "lvl. N": Nunito light 300 italic 16px atas permintaan Harith */
         font-family: "Nunito", sans-serif;
-        font-size: 16px; font-weight: 300; font-style: italic; color: #fff; line-height: 1.1;
+        font-size: min(4.1cqw, 16px); font-weight: 300; font-style: italic; color: #fff; line-height: 1.1;
         text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 14px rgba(0,0,0,.5);
       }
 
@@ -1425,16 +1436,17 @@
          + percikan sihir berkelip */
       .slot {
         position: relative;
-        /* Diperkecil jadi 3/4 dari ukuran sebelumnya atas permintaan Harith (34px → 25.5px) */
-        width: 25.5px; height: 25.5px;
+        /* Diperkecil jadi 3/4 dari ukuran sebelumnya atas permintaan Harith (34px → 25.5px);
+           kini dibatasi cqw juga supaya ikut mengecil saat kolom menyempit */
+        width: min(6.54cqw, 25.5px); height: min(6.54cqw, 25.5px);
         background: transparent;
         border: none;
         display: grid; place-items: center;
-        color: #5b4390; font-family: "Nunito", sans-serif; font-weight: 400; font-size: 16px;
+        color: #5b4390; font-family: "Nunito", sans-serif; font-weight: 400; font-size: min(4.1cqw, 16px);
         transition: transform .15s ease;
       }
       .slot .q {
-        font-size: 16px; line-height: 1;
+        font-size: min(4.1cqw, 16px); line-height: 1;
         color: rgba(203,178,255,.52);
         opacity: .55;
         filter: blur(1.1px);
@@ -1445,7 +1457,7 @@
          Ukuran permata ikut 3/4 (32px → 24px) dan radius glow DIPERENDEK jadi setengah
          dari sebelumnya atas permintaan Harith */
       .slot .slot-img {
-        width: 24px; height: 24px; object-fit: contain; display: none;
+        width: min(6.15cqw, 24px); height: min(6.15cqw, 24px); object-fit: contain; display: none;
         position: relative; z-index: 1;
         filter: drop-shadow(0 0 2px color-mix(in srgb, var(--c) 85%, transparent))
           drop-shadow(0 0 6px color-mix(in srgb, var(--c) 55%, transparent))
@@ -2163,23 +2175,27 @@
         flex: none;
         width: 100%; max-width: 720px;
         display: flex; flex-direction: column; align-items: center;
-        gap: 3px;
+        gap: min(.77cqw, 3px);
         padding: 1px 8px 2px;
         pointer-events: none;
       }
       .mantra[hidden] { display: none; }
       .mantra-label {
         font-family: "Nunito", sans-serif; font-weight: 400;
-        font-size: 10px; letter-spacing: .34em; text-indent: .34em;
+        font-size: min(2.56cqw, 10px); letter-spacing: .34em; text-indent: .34em;
         text-transform: uppercase;
         color: var(--muted);
         text-shadow: 0 1px 6px rgba(0,0,0,.85);
       }
       .mantra-words {
         display: flex; align-items: baseline; justify-content: center;
-        flex-wrap: wrap; gap: 1px 7px;
+        flex-wrap: wrap; gap: 1px min(1.79cqw, 7px);
         font-family: "Baloo 2", sans-serif; font-weight: 400;
         font-size: clamp(17px, 5.4vw, 24px); line-height: 1.12;
+        /* Satuan cqw (persen lebar kolom) menimpa baris vw di atas: pada
+           kolom 390px hasilnya sama persis (5.4cqw = 5.4vw di HP potret),
+           pada kolom sempit kata mantra ikut mengecil jadi tidak terpotong */
+        font-size: min(5.4cqw, 24px);
       }
       .mantra-part {
         position: relative;
@@ -2598,14 +2614,14 @@
         .cluster { width: min(60vw, 30dvh, 300px); }
         .prompt { font-size: 16px; padding: 2px 4px; }
         .prompt-frame { margin-top: 6px; width: min(94%, 520px); min-height: 36px; }
-        .slot { width: 22.5px; height: 22.5px; }
-        .slot .slot-img { width: 21px; height: 21px; }
+        .slot { width: min(5.77cqw, 22.5px); height: min(5.77cqw, 22.5px); }
+        .slot .slot-img { width: min(5.38cqw, 21px); height: min(5.38cqw, 21px); }
         .slots { min-height: 21px; }
         .mantra { gap: 2px; padding-top: 0; }
-        .mantra-words { font-size: 16px; }
-        .mantra-label { font-size: 9px; }
-        .avatar { width: 36px; height: 36px; }
-        .hearts svg { width: 20px; height: 20px; }
+        .mantra-words { font-size: min(4.1cqw, 16px); }
+        .mantra-label { font-size: min(2.31cqw, 9px); }
+        .avatar { width: min(9.23cqw, 36px); height: min(9.23cqw, 36px); }
+        .hearts svg { width: min(5.13cqw, 20px); height: min(5.13cqw, 20px); }
         .level-plaque { padding: calc(4px + env(safe-area-inset-top)) 26px 5px; }
         .sigil { width: clamp(8px, 2.25vw, 12px); }
       }
@@ -2643,23 +2659,23 @@
       }
       /* Layar sempit: foto HUD diperkecil supaya nama boss tetap dapat ruang */
       @media (max-width: 400px) {
-        .hud { gap: 6px; }
-        .avatar { width: 38px; height: 38px; }
-        .hearts svg { width: 20px; height: 20px; }
-        .boss-name { font-size: 16px; }
+        .hud { gap: min(1.54cqw, 6px); }
+        .avatar { width: min(9.74cqw, 38px); height: min(9.74cqw, 38px); }
+        .hearts svg { width: min(5.13cqw, 20px); height: min(5.13cqw, 20px); }
+        .boss-name { font-size: min(4.1cqw, 16px); }
       }
       /* Layar lebar (desktop / tablet / HP landscape): HUD jadi satu baris penuh, arena makin luas */
       @media (min-width: 760px) {
         /* Latar baru potret (kastil di sepertiga atas): di layar lebar geser jendela crop ke atas supaya kastil & bulan tetap terlihat */
         .stage { background-position: center 16%; }
         .cluster { width: min(38vw, 34dvh, 350px); }
-        .hud { gap: 12px; }
-        .avatar { width: 48px; height: 48px; }
-        .hud-name { font-size: 16px; }
-        .boss-name { font-size: 16px; }
-        .hearts svg { width: 28px; height: 28px; }
-        .slot { width: 28.5px; height: 28.5px; }
-        .slot .slot-img { width: 27px; height: 27px; }
+        .hud { gap: min(3.08cqw, 12px); }
+        .avatar { width: min(12.31cqw, 48px); height: min(12.31cqw, 48px); }
+        .hud-name { font-size: min(4.1cqw, 16px); }
+        .boss-name { font-size: min(4.1cqw, 16px); }
+        .hearts svg { width: min(7.18cqw, 28px); height: min(7.18cqw, 28px); }
+        .slot { width: min(7.31cqw, 28.5px); height: min(7.31cqw, 28.5px); }
+        .slot .slot-img { width: min(6.92cqw, 27px); height: min(6.92cqw, 27px); }
         .card h1 { font-size: 40px; }
         .duel .face { width: 124px; height: 124px; }
       }
