@@ -2462,6 +2462,16 @@
         position: fixed; top: 0; bottom: 0; z-index: 999;
         left: 50%; transform: translateX(-50%);
         width: var(--col-w);
+        /* CONTAINER juga (seperti .stage): ukuran font teks loading di
+           bawah (.load-status/.load-size/.load-pct/.load-star) memakai
+           satuan cqw (persen LEBAR KOLOM ini) yang dibatasi nilai px
+           lamanya lewat min() — dikalibrasi supaya pada kolom 390px
+           (HP) hasilnya PERSIS sama seperti sebelumnya, pada kolom
+           lebar berhenti di nilai px lama (desktop tidak berubah), dan
+           pada kolom sempit (jendela Discord kecil, ±280px) font ikut
+           mengecil proporsional, tidak lagi statis besar seperti saat
+           masih memakai clamp berbasis vw (lebar viewport) */
+        container-type: inline-size;
         overflow: hidden;
         background: var(--bg0);
         transition: opacity .55s ease;
@@ -2501,7 +2511,11 @@
          dari tepi depan isian */
       .load-star {
         position: absolute; left: 0; top: 50%;
-        font-size: clamp(15px, 4.6vw, 26px);
+        /* cqw (persen lebar kolom .loading-screen): 4.62cqw = ±18px
+           pada kolom 390px, sama seperti 4.6vw lama di HP; berhenti di
+           26px (batas lama) pada kolom lebar; mengecil proporsional
+           pada kolom sempit */
+        font-size: min(4.62cqw, 26px);
         line-height: 1;
         color: var(--gold);
         text-shadow: 0 0 8px rgba(255,201,77,.95), 0 0 18px rgba(255,170,40,.75);
@@ -2514,7 +2528,10 @@
         position: absolute; right: 9px; top: 50%;
         transform: translateY(-50%);
         font-family: "Nunito", sans-serif; font-weight: 400;
-        font-size: clamp(11px, 3.4vw, 16px);
+        /* cqw: 3.33cqw = ±13px pada kolom 390px, sama seperti 3.4vw
+           lama di HP; berhenti di 16px (batas lama) pada kolom lebar;
+           mengecil proporsional pada kolom sempit */
+        font-size: min(3.33cqw, 16px);
         color: #fff;
         text-shadow: 0 1px 4px rgba(10,2,26,.9);
         pointer-events: none;
@@ -2532,12 +2549,17 @@
         position: absolute; left: 50%; top: 78.4%;
         transform: translateX(-50%);
         font-family: "Nunito", sans-serif; font-weight: 400;
-        font-size: clamp(13px, 3.9vw, 19px);
+        /* cqw: 3.85cqw = ±15px pada kolom 390px, sama seperti 3.9vw
+           lama di HP; berhenti di 19px (batas lama) pada kolom lebar;
+           mengecil proporsional pada kolom sempit. Padding pil ikut
+           cqw dengan batas px lama supaya pil tidak meluber saat
+           kolom menyempit */
+        font-size: min(3.85cqw, 19px);
         color: #fff;
         background: rgba(18, 5, 40, .62);
         border: 1px solid rgba(201, 154, 255, .45);
         border-radius: 999px;
-        padding: 3px 16px 4px;
+        padding: min(.77cqw, 3px) min(4.1cqw, 16px) min(1.03cqw, 4px);
         white-space: nowrap;
         text-shadow: 0 1px 4px rgba(10,2,26,.9);
         pointer-events: none;
@@ -2553,12 +2575,16 @@
         position: absolute; left: 50%; top: 73.4%;
         transform: translateX(-50%);
         font-family: "Nunito", sans-serif; font-weight: 400;
-        font-size: clamp(12px, 3.6vw, 17px);
+        /* cqw: 3.59cqw = ±14px pada kolom 390px, sama seperti 3.6vw
+           lama di HP; berhenti di 17px (batas lama) pada kolom lebar;
+           mengecil proporsional pada kolom sempit. Padding pil ikut
+           cqw dengan batas px lama, sama seperti .load-status */
+        font-size: min(3.59cqw, 17px);
         color: #fff;
         background: rgba(18, 5, 40, .62);
         border: 1px solid rgba(201, 154, 255, .45);
         border-radius: 999px;
-        padding: 2px 14px 3px;
+        padding: min(.51cqw, 2px) min(3.59cqw, 14px) min(.77cqw, 3px);
         white-space: nowrap;
         text-shadow: 0 1px 4px rgba(10,2,26,.9);
         pointer-events: none;
@@ -3145,18 +3171,22 @@
       /* Tombol Jeda & Suara (mute) di HUD (BUG-001, dikembalikan atas
          persetujuan pemilik — TANPA tombol layar penuh): ikon SVG dari
          sprite (#i-pause/#i-play, #i-sound-on/#i-sound-off) di atas
-         lingkaran sebesar --hud-btn (persen lebar kolom, bukan px
-         tetap — ukuran PENUH yang sama seperti tombol piala &
-         Discord) gelap semi-transparan berbatas putih lembut
+         lingkaran sebesar 0,75 × --hud-btn (persen lebar kolom, bukan
+         px tetap — DIPERKECIL jadi 75% atas permintaan pemilik, ±33px
+         pada kolom 390px; tombol piala & Discord TETAP ukuran penuh
+         --hud-btn) gelap semi-transparan berbatas putih lembut
          supaya terbaca di atas latar — persis seperti sebelum memakai
-         gambar PNG. KEDUA tombol kini berderet ke SAMPING (horizontal)
+         gambar PNG. Width & height memakai calc yang SAMA dan
+         border-radius tetap 50%, jadi bentuknya tetap lingkaran
+         sempurna; ikon SVG di dalamnya (55%) ikut mengecil otomatis.
+         KEDUA tombol kini berderet ke SAMPING (horizontal)
          dalam satu baris (.boss-btn-row) di kolom KANAN di bawah
          profil boss: Jeda paling kanan, Suara di sebelah kirinya;
          tepi atas barisnya sejajar tombol leaderboard di kolom kiri.
          Efek tekan scale(.94) sama seperti tombol HUD lain */
       .boss-btn-row { display: flex; flex-direction: row; gap: var(--hud-gap); }
       .hud-icon-btn {
-        width: var(--hud-btn); height: var(--hud-btn); flex: none;
+        width: calc(var(--hud-btn) * .75); height: calc(var(--hud-btn) * .75); flex: none;
         padding: 0; margin: 0;
         display: flex; align-items: center; justify-content: center;
         border: 2px solid rgba(255,255,255,.55);
