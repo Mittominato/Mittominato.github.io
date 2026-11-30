@@ -4012,14 +4012,13 @@
          status "mengunduh N/76 data" berubah dan isian bar mengikuti
          N/76 PERSIS (bukan animasi waktu seperti dulu); unduhan
          video ultimate BAGIAN 2 TIDAK menyentuh penghitung ini. File
-         yang gagal — di bagian mana pun — diulang sampai 2
-         percobaan dengan batas 25 detik per percobaan (PERUBAHAN
-         P5: dulu 3 percobaan × 60 detik, jadi gerbang bisa macet
-         sampai ±3 menit; kini kasus terburuk satu file ±50 detik);
-         bila tetap gagal, file itu dihitung selesai supaya tidak
-         ada yang menggantung — pemain menunggu sampai gerbang
-         tuntas penuh, tidak ada jalan pintas untuk masuk lebih
-         awal. Ada durasi tampil minimum
+         yang gagal — di bagian mana pun — diulang TANPA BATAS
+         sampai benar-benar berhasil, dengan batas 25 detik per
+         percobaan hanya sebagai pendeteksi percobaan yang macet
+         (macet → gagal → coba lagi, bukan dihitung selesai);
+         tidak ada file yang dihitung selesai saat gagal — pemain
+         menunggu sampai gerbang tuntas penuh, tidak ada jalan
+         pintas untuk masuk lebih awal. Ada durasi tampil minimum
          singkat (1,2 detik; 350ms untuk prefers-reduced-motion)
          supaya layar tidak berkedip lewat bila koneksi cepat / cache
          sudah hangat — tetapi gerbang utamanya adalah tuntasnya
@@ -4257,13 +4256,15 @@
           render();
           checkDone();
         }
-        /* Unduh satu file sampai berhasil. Gagal → ulangi, maksimal 2
-           percobaan; tiap percobaan diberi batas 25 detik supaya
-           request yang menggantung tidak menyandera gerbang
-           (PERUBAHAN P5: dulu 3 percobaan × 60 detik = sampai ±3
-           menit; kini kasus terburuk satu berkas ±50 detik). Bila
-           tetap gagal setelah 2 percobaan, file dihitung selesai
-           agar game tidak menggantung selamanya.
+        /* Unduh satu file sampai BENAR-BENAR berhasil. Gagal → ulangi
+           TANPA BATAS jumlah percobaan; tiap percobaan diberi batas
+           25 detik hanya sebagai pendeteksi percobaan yang macet
+           (batas waktu tercapai → percobaan itu gagal → dicoba ulang
+           lagi, BUKAN dihitung selesai). Sebuah file HANYA dihitung
+           selesai lewat jalur sukses nyata (ok()); jalur gagal tidak
+           pernah menandainya selesai. Akibatnya game tidak masuk
+           sebelum semua 76 data benar-benar terunduh, berapa pun
+           lamanya pemain harus menunggu.
            onDone (opsional): dipanggil SEKALI saat file selesai —
            dipakai pemanggil yang perlu tahu selesainya file tertentu
            (suara gerbang). Tanpa onDone, file dihitung sebagai data
@@ -4275,16 +4276,17 @@
             counted = true;
             /* Berkas terhitung tiba PENUH dalam hitungan byte hidup:
                untuk gambar inilah momen ukuran penuhnya ditambahkan;
-               untuk stream suara ini melengkapi sisa potongan terakhir
-               (dan menutup berkas yang menyerah setelah 2 percobaan) */
+               untuk stream suara ini melengkapi sisa potongan terakhir.
+               Fungsi ini HANYA dipanggil dari jalur sukses nyata
+               (ok()) — tidak pernah dari jalur gagal, jadi hitungan
+               penuh di sini selalu berarti berkasnya benar-benar tiba */
             setReceived(url, SIZES[url]);
             if (onDone) { try { onDone(); } catch (e) {} }
             else countOne();
           }
           function fail() {
             if (counted) return;
-            if (attempts < 2) attempt();
-            else { succeed(); }
+            attempt();
           }
           function attempt() {
             attempts++;
@@ -4346,8 +4348,8 @@
         }
         /* ===== Mesin unduhan: suara gerbang =====
            Aturan gagalnya lewat preload yang sama untuk semua data
-           gerbang: ulang sampai 2 percobaan, lalu dianggap selesai
-           supaya tidak menggantung */
+           gerbang: ulang tanpa batas sampai benar-benar berhasil —
+           tidak pernah dianggap selesai saat gagal */
         var audioFilesLeft = 0, audioAllFired = false;
         /* Seluruh file suara selesai: jalankan decode menyeluruh —
            skrip game me-decode SEMUA suara pendeknya menjadi
